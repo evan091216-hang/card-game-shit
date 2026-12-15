@@ -9,7 +9,7 @@
   const GAME_LIST = [
     { key: 'onecard', name: '원카드', desc: '공격 카드를 숨기고 버티는 심리전', entry: true },
     { key: 'blackjack', name: '블랙잭', desc: '딜러의 표정을 읽는 1대1', entry: false },
-    { key: 'holdem', name: '텍사스 홀덤', desc: '블러핑과 베팅의 정석', entry: false, soon: true },
+    { key: 'holdem', name: '텍사스 홀덤', desc: '블러핑과 베팅의 정석', entry: false },
     { key: 'hula', name: '훌라', desc: '땡큐 한 장으로 뒤집는 판', entry: true, soon: true },
   ];
 
@@ -151,7 +151,7 @@
       const g = b.dataset.g;
       if (g === 'slot') return CL.games.slot.open();
       const info = GAME_LIST.find(x => x.key === g);
-      if (info.soon) return toast('홀덤과 훌라는 다음 단계에서 열려요');
+      if (info.soon) return toast('훌라는 다음 단계에서 열려요');
       setup(info);
     });
     app().querySelector('.lobby-nav').addEventListener('click', e => {
@@ -162,20 +162,24 @@
   }
 
   // ---------- 게임 설정 ----------
+  const needOf = (info, r) => (info.key === 'blackjack' ? r.bj[0] * 10 : info.key === 'holdem' ? r.holdem.min : r.entry);
   function setup(info) {
     const coins = CL.coins();
-    let roomIdx = 0, players = 4, jokers = true;
+    let roomIdx = 0, players = info.key === 'holdem' ? 6 : 4, jokers = true;
     const render = () => {
       app().innerHTML = `<section class="setup">
         <header class="bar"><button class="btn" id="back">로비</button><h2>${info.name}</h2><span class="coins">${U.fmt(coins)}</span></header>
         <h3>테이블 고르기</h3>
         <p class="fine">높은 테이블일수록 강한 AI가 앉아요. 등급은 AI의 추론 수준이에요.</p>
         <div class="rooms">${CL.ROOMS.map((r, i) => {
-          const price = info.key === 'blackjack' ? `베팅 ${U.fmt(r.bj[0])}~${U.fmt(r.bj[1])}` : `입장료 ${U.fmt(r.entry)}`;
+          const hd = info.key === 'holdem';
+          const price = info.key === 'blackjack' ? `베팅 ${U.fmt(r.bj[0])}~${U.fmt(r.bj[1])}` : hd ? `블라인드 ${U.fmt(r.holdem.sb)}/${U.fmt(r.holdem.bb)} · 바이인 ${U.fmt(r.holdem.min)}~${U.fmt(r.holdem.max)}` : `입장료 ${U.fmt(r.entry)}`;
           const tiers = info.key === 'blackjack' ? `딜러 ${CL.TIER_NAMES[r.tier]}` : r.mix.map(t => CL.TIER_NAMES[t]).filter((v, k, a) => a.indexOf(v) === k).join(' · ');
-          const need = info.key === 'blackjack' ? r.bj[0] * 10 : r.entry;
-          return `<button class="room${i === roomIdx ? ' on' : ''}${coins < need ? ' locked' : ''}" data-i="${i}"><b>${r.name}</b><span>${price}</span><span class="fine">${tiers}${r.bonus ? ` · 승리 보너스 +${Math.round(r.bonus * 100)}%` : ''}</span></button>`;
+          const need = needOf(info, r);
+          const bonus = r.bonus && info.entry ? ` · 승리 보너스 +${Math.round(r.bonus * 100)}%` : '';
+          return `<button class="room${i === roomIdx ? ' on' : ''}${coins < need ? ' locked' : ''}" data-i="${i}"><b>${r.name}</b><span>${price}</span><span class="fine">${tiers}${bonus}</span></button>`;
         }).join('')}</div>
+        ${info.key === 'holdem' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5, 6].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>` : ''}
         ${info.key === 'onecard' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>
         <h3>모드</h3><div class="chips" id="jk"><button class="chip" aria-pressed="${jokers}" data-j="1">조커 있음</button><button class="chip" aria-pressed="${!jokers}" data-j="0">조커 없음</button></div>` : ''}
         <div class="setup-actions"><button class="btn" id="howBtn">설명서</button><button class="btn primary big" id="go">입장하기</button></div>
@@ -187,7 +191,7 @@
       const jk = $('#jk'); if (jk) jk.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; jokers = b.dataset.j === '1'; render(); });
       $('#go').onclick = async () => {
         const room = CL.ROOMS[roomIdx];
-        const need = info.key === 'blackjack' ? room.bj[0] * 10 : room.entry;
+        const need = needOf(info, room);
         if (CL.coins() < need) { toast(`코인이 부족해요 (${U.fmt(need)} 필요)`); return; }
         CL.sound.unlock();
         CL.games[info.key].start(room, { players, jokers });
@@ -254,7 +258,15 @@
       <p>블랙잭(처음 두 장으로 21)은 1.5배, 일반 승리는 1배를 받아요. 비기면 베팅을 돌려받아요.</p>
       <p>더블은 베팅을 두 배로 하고 1장만 받아요. 스플릿은 같은 숫자 두 장을 두 손으로 나눠요(최대 4손). 딜러 첫 장이 A면 인슈어런스(2:1)를 살 수 있고, 첫 두 장에서 서렌더하면 절반을 돌려받아요.</p>
       <p>딜러는 17 이상이면 멈춰요(소프트 17 포함). 딜러는 매 판 뒷면 카드를 몰래 확인하는데, 그때 <b>딜러의 표정</b>에 단서가 스칠 수 있어요. 높은 테이블일수록 덱이 많아지고, 딜러가 거짓 표정을 섞어요.</p>`],
-    holdem: ['텍사스 홀덤', '<p>다음 단계에서 열려요.</p>'],
+    holdem: ['텍사스 홀덤', `<p>노리밋 홀덤이에요. 각자 받은 <b>2장</b>과 가운데 깔리는 <b>5장</b> 중 가장 좋은 5장으로 겨뤄요. 베팅이 끝날 때까지 남은 사람끼리 패를 비교하고, 모두 접게 만들면 패를 보여 주지 않고 이겨요.</p>
+      <p>순서: 블라인드 → 2장 받기 → 프리플랍 베팅 → 플랍(3장) → 턴(1장) → 리버(1장) → 쇼다운. 매 단계마다 <b>폴드·체크·콜·벳·레이즈·올인</b>을 할 수 있어요. 레이즈는 직전 레이즈 폭 이상이어야 해요.</p>
+      <table class="rec"><tr><th>족보 (높은 순)</th><th>예</th></tr>
+      <tr><td>스트레이트 플러시</td><td>♠5 6 7 8 9</td></tr><tr><td>포카드</td><td>K K K K</td></tr><tr><td>풀하우스</td><td>7 7 7 + 2 2</td></tr>
+      <tr><td>플러시</td><td>같은 무늬 5장</td></tr><tr><td>스트레이트</td><td>연속 5장 (A-2-3-4-5도 됨)</td></tr><tr><td>트리플</td><td>Q Q Q</td></tr>
+      <tr><td>투페어</td><td>J J + 4 4</td></tr><tr><td>원페어</td><td>9 9</td></tr><tr><td>하이카드</td><td>아무것도 없음</td></tr></table>
+      <p>올인한 사람이 있으면 <b>사이드팟</b>으로 나눠요. 올인한 사람은 자기가 건 만큼까지만 이길 수 있어요. 동점이면 나누고, 남는 칩은 버튼 왼쪽 사람부터 받아요.</p>
+      <p><b>심리전</b>: 패를 처음 볼 때, 새 카드가 깔릴 때, 크게 베팅할 때 얼굴에 단서가 스쳐요. AI가 고민하는 시간도 단서예요. 높은 등급일수록 일부러 거짓 표정을 섞고, 마스터는 내 베팅 성향(참여율·레이즈율)을 기억해 대응해요. 쇼다운에서 지면 패를 버려 정보를 숨길 수도 있어요.</p>
+      <p>칩을 다 잃으면 다시 사거나 일어나요. 일어나면 남은 칩이 코인으로 돌아와요.</p>`],
     hula: ['훌라', '<p>다음 단계에서 열려요.</p>'],
     slot: ['슬롯머신', `<p>릴 3개의 그림을 맞추면 배당을 받아요. 7 세 개는 200배예요.</p><p>코인이 100보다 적으면 하루 한 번 무료 스핀 5번을 받아요(평균 약 3,000코인, 최소 1,000코인 보장). 평소에는 1회 500~2,000코인을 걸 수 있고, 평균 환수율은 92%예요.</p>`],
   };

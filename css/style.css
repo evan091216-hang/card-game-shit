@@ -203,3 +203,28 @@ svg.card.big { width: 74px; }
 .sface .sh { position: absolute; left: -9%; top: -16%; width: 118%; aspect-ratio: 2 / 3; background-size: 400% 400%; background-repeat: no-repeat; }
 .sface.live .b { transition: opacity .22s ease; }
 .rk-face .sface, .me-face .sface, .stat-face .sface { width: 100%; aspect-ratio: 1 / 1.1; }
+
+/* 텍사스 홀덤 */
+.hd-center { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.hd-street { font-size: 12px; color: var(--muted); letter-spacing: .05em; }
+.hd-board { display: flex; gap: 4px; justify-content: center; }
+.hd-board svg.card { width: 52px; }
+.hd-slot { width: 52px; height: 73px; border: 1px dashed rgba(212,175,55,.35); border-radius: 6px; display: inline-block; }
+.hd-pot { font-size: 14px; } .hd-pot b { color: var(--gold); }
+.hd-show { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.hd-row { display: grid; grid-template-columns: 5.5em auto minmax(0,1fr); gap: 6px; align-items: center; font-size: 12px; background: rgba(0,0,0,.25); border-radius: 10px; padding: 3px 8px; }
+.hd-row.win { background: rgba(212,175,55,.18); outline: 1px solid var(--gold); }
+.hd-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.hd-row .cs svg.card { width: 30px; margin-right: 2px; }
+.hd-row .hn { text-align: right; } .hd-row .hn b { color: var(--gold); }
+.hd-hole { display: flex; align-items: center; gap: 6px; margin: 0 auto; }
+.hd-hole svg.card.big { width: 70px; }
+.hd-name { margin-left: 8px; font-size: 13px; color: var(--gold); font-weight: 700; }
+.hd-btn { display: inline-block; width: 15px; height: 15px; line-height: 15px; border-radius: 50%; background: #f3ead3; color: #1d1606; font-size: 10px; font-weight: 800; text-align: center; }
+.hd-bet { color: #ffd27a; font-weight: 700; }
+.table-screen.hd .opps { gap: 2px; padding-top: 10px; flex-wrap: nowrap; }
+.table-screen.hd.n6 .seat, .table-screen.hd.n5 .seat { width: 70px; }
+.table-screen.hd.n6 .seat .face { width: 50px; height: 55px; }
+.table-screen.hd .focus-face { width: 72px; height: 78px; }
+.table-screen.hd .center { min-height: 140px; }
+.table-screen.hd .hand { min-height: 0; padding-top: 6px; }
