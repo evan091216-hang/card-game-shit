@@ -1,0 +1,339 @@
+// 화면: 타이틀(아바타), 튜토리얼, 로비, 게임 설정, 랭킹, 능력치, 설명서, 설정, 결과
+(function () {
+  'use strict';
+  const CL = window.CL, U = CL.util, F = window.CardLoungeFaces;
+  const $ = s => document.querySelector(s);
+  const app = () => document.getElementById('app');
+
+  CL.games = CL.games || {};
+  const GAME_LIST = [
+    { key: 'onecard', name: '원카드', desc: '공격 카드를 숨기고 버티는 심리전', entry: true },
+    { key: 'blackjack', name: '블랙잭', desc: '딜러의 표정을 읽는 1대1', entry: false },
+    { key: 'holdem', name: '텍사스 홀덤', desc: '블러핑과 베팅의 정석', entry: false, soon: true },
+    { key: 'hula', name: '훌라', desc: '땡큐 한 장으로 뒤집는 판', entry: true, soon: true },
+  ];
+
+  CL.playerChar = function () {
+    const a = CL.state.player.avatar;
+    return F.makeCharacter(Object.assign({ no: 'ME' }, a));
+  };
+
+  // ---------- 공용 ----------
+  function toast(msg, ms) {
+    let t = document.getElementById('toast');
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms || 2200);
+  }
+  // 모달: buttons = [{label, value, primary}] → Promise<value>
+  function modal(html, buttons, opts) {
+    return new Promise(resolve => {
+      const back = document.createElement('div');
+      back.className = 'modal-back';
+      back.innerHTML = `<div class="modal${opts && opts.wide ? ' wide' : ''}" role="dialog" aria-modal="true"><div class="modal-body">${html}</div>` +
+        `<div class="modal-btns">${(buttons || [{ label: '확인', value: true, primary: true }]).map((b, i) => `<button class="btn${b.primary ? ' primary' : ''}" data-i="${i}">${b.label}</button>`).join('')}</div></div>`;
+      document.body.appendChild(back);
+      back.querySelector('.modal-btns').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        CL.sound.click();
+        const v = buttons ? buttons[+b.dataset.i].value : true;
+        back.remove(); resolve(v);
+      });
+      if (opts && opts.onMount) opts.onMount(back);
+    });
+  }
+  function faceHTML(ch, expr) { return (CL.sheets && CL.sheets.staticHTML(ch, expr || 'poker')) || F.renderFace(ch, expr || 'poker'); }
+  function stamBar(now, max) {
+    const r = now / max;
+    return `<div class="stam big"><i style="width:${Math.round(r * 100)}%;background:${r > 0.5 ? '#5fd38d' : r > 0.25 ? '#f0c24a' : '#e5533d'}"></i></div>`;
+  }
+
+  // ---------- 타이틀: 이름과 아바타 ----------
+  function title() {
+    const av = { race: '황인', glasses: '미착용', gender: '남성', hair: '검정', style: 0, face: 0, outfitType: 2, colorIdx: 5, accentIdx: 1 };
+    const opt = (id, label, arr, val) => `<label class="field"><span>${label}</span><select id="${id}">${arr.map((v, i) => `<option value="${typeof v === 'string' ? v : i}"${(typeof v === 'string' ? v : i) == val ? ' selected' : ''}>${typeof v === 'string' ? v : v[0]}</option>`).join('')}</select></label>`;
+    app().innerHTML = `<section class="title-screen">
+      <h1>카드 라운지</h1>
+      <p class="sub">원카드 · 블랙잭 · 홀덤 · 훌라. 상대의 표정을 읽는 카드 심리전.</p>
+      <div class="avatar-pick">
+        <div class="avatar-preview" id="avPrev"></div>
+        <div class="avatar-fields">
+          <label class="field"><span>닉네임</span><input id="nick" maxlength="10" placeholder="최대 10자" value=""></label>
+          ${opt('avGender', '성별', F.GENDERS, av.gender)}
+          ${opt('avRace', '인종', F.RACES, av.race)}
+          ${opt('avGlasses', '안경', F.GLASSES, av.glasses)}
+          ${opt('avHair', '머리색', F.HAIRS, av.hair)}
+          <label class="field"><span>머리 모양</span><select id="avStyle"></select></label>
+          ${opt('avOutfit', '착장', F.OUTFIT_TYPES, av.outfitType)}
+          ${opt('avColor', '착장 색', F.OUTFIT_COLORS, av.colorIdx)}
+        </div>
+      </div>
+      <button class="btn primary big" id="startBtn">시작하기 (시드머니 ${U.fmt(CL.SEED_MONEY)}코인)</button>
+      <p class="fine">게임 안의 코인은 가상 화폐예요. 현금으로 충전하거나 바꿀 수 없어요.</p>
+    </section>`;
+    const styleSel = $('#avStyle');
+    const refreshStyles = () => {
+      const male = $('#avGender').value === '남성', bald = $('#avHair').value === '대머리';
+      const list = bald ? ['대머리'] : (male ? F.MALE_STYLES : F.FEMALE_STYLES);
+      styleSel.innerHTML = list.map((s, i) => `<option value="${i}">${s}</option>`).join('');
+      styleSel.disabled = bald;
+    };
+    const read = () => ({ race: $('#avRace').value, glasses: $('#avGlasses').value, gender: $('#avGender').value, hair: $('#avHair').value, style: +styleSel.value || 0, face: 0, outfitType: +$('#avOutfit').value, colorIdx: +$('#avColor').value, accentIdx: 1, earring: $('#avGender').value === '여성' });
+    const draw = () => { $('#avPrev').innerHTML = F.renderFace(F.makeCharacter(read()), 'confident'); };
+    ['#avGender', '#avHair'].forEach(s => $(s).addEventListener('change', () => { refreshStyles(); draw(); }));
+    ['#avRace', '#avGlasses', '#avOutfit', '#avColor', '#avStyle'].forEach(s => $(s).addEventListener('change', draw));
+    refreshStyles(); draw();
+    $('#startBtn').onclick = async () => {
+      CL.sound.unlock();
+      const nick = ($('#nick').value || '').trim() || '플레이어';
+      CL.state.player = CL.newPlayer(nick, read());
+      CL.save();
+      await tutorial();
+      lobby();
+    };
+  }
+
+  // ---------- 튜토리얼 ----------
+  async function tutorial() {
+    const pages = [
+      ['카드 라운지에 오신 걸 환영해요', `시드머니 ${U.fmt(CL.SEED_MONEY)}코인으로 시작해요. 원카드와 훌라는 입장료를 내고, 블랙잭과 홀덤은 코인으로 칩을 사서 앉아요. 코인이 랭킹 점수예요.`],
+      ['상대의 얼굴을 보세요', '상대는 대부분 포커페이스지만, 0.2~0.5초 동안 입꼬리나 눈썹이 살짝 움직일 때가 있어요. 얼굴을 누르면 크게 지켜볼 수 있어요. 높은 등급 AI는 일부러 거짓 표정을 짓기도 해요.'],
+      ['내 표정도 보여요', '아래 이모지를 누르면 내 얼굴 표정을 바꿔 상대를 흔들 수 있어요. 다만 포커페이스 능력치가 낮으면 이모지 대신 진짜 속마음이 드러나요.'],
+      ['체력과 능력치', '판이 길어질수록 체력이 줄고, 체력이 낮으면 포커페이스·관찰력·판단력이 떨어져요. 승부사 기질이 높으면 후반에도 덜 지쳐요. 능력치는 판을 할수록 아주 조금씩 올라요.'],
+      ['코인이 바닥나면', '코인이 100보다 적으면 하루 한 번 무료 슬롯머신으로 구제를 받을 수 있어요.'],
+    ];
+    for (let i = 0; i < pages.length; i++) {
+      const v = await modal(`<h2>${pages[i][0]}</h2><p>${pages[i][1]}</p><p class="fine">${i + 1} / ${pages.length}</p>`,
+        i < pages.length - 1 ? [{ label: '건너뛰기', value: 'skip' }, { label: '다음', value: 'next', primary: true }] : [{ label: '시작', value: 'next', primary: true }]);
+      if (v === 'skip') break;
+    }
+  }
+
+  // ---------- 로비 ----------
+  function lobby() {
+    CL.Psych.reset();
+    const p = CL.state.player, st = CL.playerStamina();
+    const rank = CL.myRank();
+    app().innerHTML = `<section class="lobby">
+      <header class="lobby-top">
+        <div class="me-face">${faceHTML(CL.playerChar(), 'confident')}</div>
+        <div class="me-info">
+          <div class="me-nick">${U.esc(p.nick)}</div>
+          <div class="me-coins"><b>${U.fmt(p.coins)}</b> 코인</div>
+          <div class="me-rank">랭킹 ${rank}위 / 121명</div>
+          ${stamBar(st.now, st.max)}
+        </div>
+      </header>
+      <div id="lobbyNotice"></div>
+      <div class="game-list">
+        ${GAME_LIST.map(g => `<button class="game-card${g.soon ? ' soon' : ''}" data-g="${g.key}">
+          <span class="g-name">${g.name}</span><span class="g-desc">${g.desc}</span>${g.soon ? '<span class="g-soon">다음 단계에서 열려요</span>' : ''}</button>`).join('')}
+        <button class="game-card slot" data-g="slot"><span class="g-name">슬롯머신</span><span class="g-desc">${CL.needRelief() ? (CL.canRelief() ? '오늘의 무료 구제 스핀 5번' : '오늘 구제는 이미 받았어요') : '1회 500~2,000코인'}</span></button>
+      </div>
+      <nav class="lobby-nav">
+        <button class="btn" data-nav="ranking">랭킹</button>
+        <button class="btn" data-nav="stats">능력치</button>
+        <button class="btn" data-nav="manual">설명서</button>
+        <button class="btn" data-nav="settings">설정</button>
+      </nav>
+    </section>`;
+    const notice = $('#lobbyNotice');
+    const msgs = (CL.state.news || []).slice();
+    CL.state.news = []; CL.save();
+    if (CL.canDaily()) {
+      notice.innerHTML = `<button class="btn primary wide" id="dailyBtn">오늘의 출석 보너스 ${U.fmt(CL.DAILY_BONUS)}코인 받기</button>`;
+      $('#dailyBtn').onclick = () => { CL.claimDaily(); CL.sound.chip(); toast(`${U.fmt(CL.DAILY_BONUS)}코인을 받았어요`); lobby(); };
+    }
+    if (msgs.length) notice.insertAdjacentHTML('beforeend', `<div class="news">${msgs.map(m => `<p>${U.esc(m)}</p>`).join('')}</div>`);
+    app().querySelector('.game-list').addEventListener('click', e => {
+      const b = e.target.closest('.game-card'); if (!b) return;
+      CL.sound.unlock(); CL.sound.click();
+      const g = b.dataset.g;
+      if (g === 'slot') return CL.games.slot.open();
+      const info = GAME_LIST.find(x => x.key === g);
+      if (info.soon) return toast('홀덤과 훌라는 다음 단계에서 열려요');
+      setup(info);
+    });
+    app().querySelector('.lobby-nav').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      CL.sound.unlock(); CL.sound.click();
+      ({ ranking, stats, manual: () => manual(), settings })[b.dataset.nav]();
+    });
+  }
+
+  // ---------- 게임 설정 ----------
+  function setup(info) {
+    const coins = CL.coins();
+    let roomIdx = 0, players = 4, jokers = true;
+    const render = () => {
+      app().innerHTML = `<section class="setup">
+        <header class="bar"><button class="btn" id="back">로비</button><h2>${info.name}</h2><span class="coins">${U.fmt(coins)}</span></header>
+        <h3>테이블 고르기</h3>
+        <p class="fine">높은 테이블일수록 강한 AI가 앉아요. 등급은 AI의 추론 수준이에요.</p>
+        <div class="rooms">${CL.ROOMS.map((r, i) => {
+          const price = info.key === 'blackjack' ? `베팅 ${U.fmt(r.bj[0])}~${U.fmt(r.bj[1])}` : `입장료 ${U.fmt(r.entry)}`;
+          const tiers = info.key === 'blackjack' ? `딜러 ${CL.TIER_NAMES[r.tier]}` : r.mix.map(t => CL.TIER_NAMES[t]).filter((v, k, a) => a.indexOf(v) === k).join(' · ');
+          const need = info.key === 'blackjack' ? r.bj[0] * 10 : r.entry;
+          return `<button class="room${i === roomIdx ? ' on' : ''}${coins < need ? ' locked' : ''}" data-i="${i}"><b>${r.name}</b><span>${price}</span><span class="fine">${tiers}${r.bonus ? ` · 승리 보너스 +${Math.round(r.bonus * 100)}%` : ''}</span></button>`;
+        }).join('')}</div>
+        ${info.key === 'onecard' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>
+        <h3>모드</h3><div class="chips" id="jk"><button class="chip" aria-pressed="${jokers}" data-j="1">조커 있음</button><button class="chip" aria-pressed="${!jokers}" data-j="0">조커 없음</button></div>` : ''}
+        <div class="setup-actions"><button class="btn" id="howBtn">설명서</button><button class="btn primary big" id="go">입장하기</button></div>
+      </section>`;
+      $('#back').onclick = lobby;
+      $('#howBtn').onclick = () => manual(info.key, () => setup(info));
+      app().querySelector('.rooms').addEventListener('click', e => { const b = e.target.closest('.room'); if (!b) return; roomIdx = +b.dataset.i; render(); });
+      const pl = $('#pl'); if (pl) pl.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; players = +b.dataset.n; render(); });
+      const jk = $('#jk'); if (jk) jk.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; jokers = b.dataset.j === '1'; render(); });
+      $('#go').onclick = async () => {
+        const room = CL.ROOMS[roomIdx];
+        const need = info.key === 'blackjack' ? room.bj[0] * 10 : room.entry;
+        if (CL.coins() < need) { toast(`코인이 부족해요 (${U.fmt(need)} 필요)`); return; }
+        CL.sound.unlock();
+        CL.games[info.key].start(room, { players, jokers });
+      };
+    };
+    render();
+  }
+
+  // ---------- 랭킹 ----------
+  function ranking() {
+    const list = CL.ranking();
+    const me = list.find(x => x.me);
+    const row = x => {
+      const ch = x.me ? CL.playerChar() : CL.byId(x.id);
+      return `<li class="rk${x.me ? ' me' : ''}"><span class="rk-n">${x.rank}</span><span class="rk-face">${faceHTML(ch)}</span>` +
+        `<span class="rk-name">${U.esc(x.nick)}<small>${x.me ? '나' : CL.TIER_NAMES[x.tier]}</small></span><span class="rk-c">${U.fmt(x.coins)}</span></li>`;
+    };
+    app().innerHTML = `<section class="page">
+      <header class="bar"><button class="btn" id="back">로비</button><h2>랭킹</h2><span></span></header>
+      <p class="fine">보유 코인 순위예요. AI 120명도 사용자와 같은 조건으로 코인을 써요. 나는 ${me.rank}위예요.</p>
+      <ol class="rank-list">${list.slice(0, 30).map(row).join('')}${me.rank > 30 ? '<li class="rk gap">…</li>' + row(me) : ''}</ol>
+      <button class="btn wide" id="more">전체 보기</button>
+    </section>`;
+    $('#back').onclick = lobby;
+    $('#more').onclick = () => { app().querySelector('.rank-list').innerHTML = list.map(row).join(''); $('#more').remove(); };
+  }
+
+  // ---------- 내 능력치 ----------
+  function stats() {
+    const p = CL.state.player, st = CL.playerStamina();
+    const desc = {
+      poker: '이모지대로 표정이 바뀔 확률, 속마음이 새어 나오지 않는 정도',
+      observe: '상대의 미세 표정이 보이는 정도',
+      judge: '읽어 낸 단서를 해석하는 정확도',
+      grit: '판 후반으로 갈수록 체력이 덜 깎이는 정도',
+      stamina: '한 판 동안 쓰는 체력 게이지의 최대치',
+    };
+    const recs = Object.entries(p.records || {});
+    app().innerHTML = `<section class="page">
+      <header class="bar"><button class="btn" id="back">로비</button><h2>내 능력치</h2><span></span></header>
+      <div class="stat-face">${faceHTML(CL.playerChar(), 'confident')}</div>
+      <p class="fine center">체력 ${Math.round(st.now)} / ${st.max} · 로비에서 쉬면 조금씩 회복돼요</p>
+      ${CL.STAT_KEYS.map(k => { const need = 60 + p.stats[k] * 4; return `<div class="stat-row"><div class="stat-h"><b>${CL.STAT_KO[k]}</b><span>${p.stats[k]}</span></div>
+        <div class="stat-bar"><i style="width:${p.stats[k]}%"></i></div><div class="fine">${desc[k]} · 다음 상승까지 ${Math.max(0, Math.ceil(need - (p.xp[k] || 0)))} XP</div></div>`; }).join('')}
+      <h3>전적</h3>
+      ${recs.length ? `<table class="rec"><tr><th>게임</th><th>판</th><th>승</th><th>최고 연승</th></tr>${recs.map(([g, r]) => `<tr><td>${({ onecard: '원카드', blackjack: '블랙잭', holdem: '홀덤', hula: '훌라', slot: '슬롯' })[g] || g}</td><td>${r.played}</td><td>${r.wins}</td><td>${r.bestStreak}</td></tr>`).join('')}</table>` : '<p class="fine">아직 기록이 없어요.</p>'}
+    </section>`;
+    $('#back').onclick = lobby;
+  }
+
+  // ---------- 설명서 ----------
+  const MANUALS = {
+    onecard: ['원카드', `<p>손패를 가장 먼저 다 내면 이겨요. 맨 위 카드와 <b>무늬나 숫자가 같으면</b> 낼 수 있고, 낼 카드가 없으면 1장을 먹어요.</p>
+      <table class="rec"><tr><th>공격</th><th>장수</th><th>받아치기</th></tr>
+      <tr><td>2</td><td>2</td><td>2, 같은 무늬 A, 조커, 같은 무늬 3(완전 무마)</td></tr>
+      <tr><td>A</td><td>3</td><td>A, 조커</td></tr><tr><td>♠A</td><td>5</td><td>A, 조커</td></tr>
+      <tr><td>흑백 조커</td><td>7</td><td>컬러 조커, ♠A(역공격)</td></tr><tr><td>컬러 조커</td><td>10</td><td>없음</td></tr></table>
+      <p>J는 다음 사람 건너뛰기, Q는 방향 바꾸기(2명이면 한 번 더), K는 한 번 더 내기, 7은 무늬 바꾸기예요. 조커를 내면 다음 무늬를 정해요.</p>
+      <p>특수·공격 카드로는 마지막 1장을 낼 수 없어요. 1장이 남으면 <b>원카드</b> 버튼을 눌러요. 늦으면 다른 사람이 잡아서 1장을 먹어요.</p>
+      <p>2명은 덱 1벌, 3~4명은 2벌, 5명은 3벌을 써요. 손패 장수로 탈락하는 규칙은 없고, 더 먹을 카드가 하나도 없으면 그때 손패가 가장 적은 사람이 이겨요.</p>
+      <p>상금은 입장료를 모은 풀을 순위대로 나눠요(4명: 60/25/15%). 1등이 나오면 남은 장수가 적은 순으로 순위를 정해요.</p>
+      <p><b>심리전</b>: 공격을 받을 때 막을 카드가 있는지가 표정에 스쳐요. 상대를 관찰해 공격할지 말지 정하세요.</p>`],
+    blackjack: ['블랙잭', `<p>딜러와 1대1로 21에 가까운 쪽이 이겨요. 21을 넘으면 버스트로 져요. A는 1 또는 11, J·Q·K는 10이에요.</p>
+      <p>블랙잭(처음 두 장으로 21)은 1.5배, 일반 승리는 1배를 받아요. 비기면 베팅을 돌려받아요.</p>
+      <p>더블은 베팅을 두 배로 하고 1장만 받아요. 스플릿은 같은 숫자 두 장을 두 손으로 나눠요(최대 4손). 딜러 첫 장이 A면 인슈어런스(2:1)를 살 수 있고, 첫 두 장에서 서렌더하면 절반을 돌려받아요.</p>
+      <p>딜러는 17 이상이면 멈춰요(소프트 17 포함). 딜러는 매 판 뒷면 카드를 몰래 확인하는데, 그때 <b>딜러의 표정</b>에 단서가 스칠 수 있어요. 높은 테이블일수록 덱이 많아지고, 딜러가 거짓 표정을 섞어요.</p>`],
+    holdem: ['텍사스 홀덤', '<p>다음 단계에서 열려요.</p>'],
+    hula: ['훌라', '<p>다음 단계에서 열려요.</p>'],
+    slot: ['슬롯머신', `<p>릴 3개의 그림을 맞추면 배당을 받아요. 7 세 개는 200배예요.</p><p>코인이 100보다 적으면 하루 한 번 무료 스핀 5번을 받아요(평균 약 3,000코인, 최소 1,000코인 보장). 평소에는 1회 500~2,000코인을 걸 수 있고, 평균 환수율은 92%예요.</p>`],
+  };
+  function manual(key, back) {
+    const keys = Object.keys(MANUALS);
+    let cur = key || 'onecard';
+    const render = () => {
+      app().innerHTML = `<section class="page">
+        <header class="bar"><button class="btn" id="back">${back ? '돌아가기' : '로비'}</button><h2>설명서</h2><span></span></header>
+        <div class="chips">${keys.map(k => `<button class="chip" aria-pressed="${k === cur}" data-k="${k}">${MANUALS[k][0]}</button>`).join('')}</div>
+        <article class="manual">${MANUALS[cur][1]}</article>
+        <button class="btn wide" id="tut">처음 안내 다시 보기</button>
+      </section>`;
+      $('#back').onclick = back || lobby;
+      app().querySelector('.chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; cur = b.dataset.k; render(); });
+      $('#tut').onclick = async () => { await tutorial(); render(); };
+    };
+    render();
+  }
+
+  // ---------- 설정 ----------
+  function settings() {
+    const s = CL.state.settings;
+    app().innerHTML = `<section class="page">
+      <header class="bar"><button class="btn" id="back">로비</button><h2>설정</h2><span></span></header>
+      <label class="switch"><input type="checkbox" id="sSound" ${s.sound ? 'checked' : ''}> 효과음</label>
+      <label class="switch"><input type="checkbox" id="sBgm" ${s.bgm ? 'checked' : ''}> 배경음악</label>
+      <label class="switch"><input type="checkbox" id="sVibe" ${s.vibe ? 'checked' : ''}> 진동</label>
+      <label class="field"><span>진행 속도</span><select id="sSpeed"><option value="1.5">느리게</option><option value="1">보통</option><option value="0.6">빠르게</option></select></label>
+      <h3>세이브 코드</h3>
+      <p class="fine">진행 상황은 이 브라우저에만 저장돼요. 다른 기기에서 이어 하려면 코드를 복사해 두었다가 붙여 넣으세요.</p>
+      <button class="btn wide" id="copyCode">세이브 코드 복사</button>
+      <textarea id="codeIn" rows="3" placeholder="여기에 세이브 코드를 붙여 넣으세요"></textarea>
+      <button class="btn wide" id="loadCode">코드로 불러오기</button>
+      <h3>초기화</h3>
+      <button class="btn wide danger" id="reset">처음부터 다시 하기</button>
+    </section>`;
+    $('#sSpeed').value = String(s.speed);
+    $('#back').onclick = lobby;
+    $('#sSound').onchange = e => { s.sound = e.target.checked; CL.save(); };
+    $('#sBgm').onchange = e => { s.bgm = e.target.checked; CL.save(); CL.sound.bgm(s.bgm); };
+    $('#sVibe').onchange = e => { s.vibe = e.target.checked; CL.save(); };
+    $('#sSpeed').onchange = e => { s.speed = +e.target.value; CL.save(); };
+    $('#copyCode').onclick = async () => {
+      const code = CL.exportCode();
+      try { await navigator.clipboard.writeText(code); toast('세이브 코드를 복사했어요'); }
+      catch (e) { $('#codeIn').value = code; $('#codeIn').select(); toast('복사가 막혀 있어요. 아래 칸의 코드를 직접 복사하세요'); }
+    };
+    $('#loadCode').onclick = () => {
+      try { CL.importCode($('#codeIn').value); toast('불러왔어요'); lobby(); }
+      catch (e) { toast(e.message); }
+    };
+    $('#reset').onclick = async () => {
+      const ok = await modal('<h2>처음부터 다시 할까요?</h2><p>코인, 능력치, 전적, AI 코인까지 모두 초기화돼요.</p>', [{ label: '취소', value: false }, { label: '초기화', value: true, primary: true }]);
+      if (ok) { CL.resetAll(); title(); }
+    };
+  }
+
+  // ---------- 결과 ----------
+  async function result(o) {
+    // o: {game, title, won, rows:[[name, value]], delta, room, xpFocus}
+    const ups = o.room ? CL.grantXP(o.room, o.won, o.xpFocus) : [];
+    CL.record(o.game, o.won, o.delta || 0);
+    if (o.won) CL.sound.win(); else CL.sound.lose();
+    const html = `<h2>${o.title}</h2>
+      ${o.rows ? `<table class="rec">${o.rows.map(r => `<tr><td>${r[0]}</td><td class="r">${r[1]}</td></tr>`).join('')}</table>` : ''}
+      <p class="delta ${o.delta >= 0 ? 'plus' : 'minus'}">${o.delta >= 0 ? '+' : ''}${U.fmt(o.delta || 0)} 코인</p>
+      ${ups.length ? `<p class="fine">능력치 상승: ${ups.map(k => CL.STAT_KO[k] + ' +1').join(', ')}</p>` : ''}`;
+    return modal(html, o.buttons || [{ label: '로비로', value: 'lobby' }, { label: '한 판 더', value: 'again', primary: true }]);
+  }
+
+  // ---------- 시작 ----------
+  function boot() {
+    CL.load();
+    if (CL.state.player) CL.simOffline();
+    document.addEventListener('pointerdown', () => CL.sound.unlock(), { once: true });
+    if (!CL.state.player) title(); else lobby();
+    setInterval(() => CL.save(), 15000);
+  }
+
+  CL.ui = { manualHTML: k => MANUALS[k] ? `<h2>${MANUALS[k][0]}</h2>${MANUALS[k][1]}` : '', toast, modal, lobby, setup, title, ranking, stats, manual, settings, result, faceHTML, stamBar, boot, GAME_LIST };
+})();

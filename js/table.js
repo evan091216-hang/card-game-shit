@@ -1,0 +1,104 @@
+// 게임 테이블 공용 화면: 상대 좌석, 관찰 창, 가운데 판, 내 얼굴과 이모지, 손패, 버튼
+(function () {
+  'use strict';
+  const CL = window.CL, U = CL.util, Ps = () => CL.Psych;
+
+  // o: {title, room, opps:[actor], me: actor|null, dealer: actor|null, trueVal: ()=>number, onLeave: async ()=>bool}
+  function build(o) {
+    const app = document.getElementById('app');
+    app.innerHTML = `<section class="table-screen">
+      <header class="tbar"><button class="btn sm" id="tLeave">나가기</button><span class="t-title">${U.esc(o.title)}</span><span class="t-money" id="tMoney"></span><button class="btn sm" id="tHelp" aria-label="설명서">?</button></header>
+      <div class="opps" id="tOpps"></div>
+      <div class="focus" id="tFocus"><div class="focus-face"></div><div class="focus-label"></div></div>
+      <div class="center" id="tCenter"></div>
+      <div class="tlog" id="tLog" aria-live="polite"></div>
+      <div class="me-row">
+        <div class="me-seat" id="tMe"></div>
+        <div class="emojis" id="tEmoji">${CL.Psych.EMOJI.map(([k, e]) => `<button class="emo" data-k="${k}" aria-label="${window.CardLoungeFaces.EXPRESSIONS[k].label}">${e}</button>`).join('')}</div>
+      </div>
+      <div class="hand" id="tHand"></div>
+      <div class="actions" id="tActions"></div>
+    </section>`;
+    const els = {
+      opps: app.querySelector('#tOpps'), focus: app.querySelector('#tFocus'), center: app.querySelector('#tCenter'),
+      log: app.querySelector('#tLog'), me: app.querySelector('#tMe'), hand: app.querySelector('#tHand'),
+      actions: app.querySelector('#tActions'), money: app.querySelector('#tMoney'), emoji: app.querySelector('#tEmoji'),
+    };
+    const seats = new Map();
+    (o.opps || []).forEach(a => { const el = CL.Psych.seatEl(a); els.opps.appendChild(el); seats.set(a.uid, el); });
+    if (o.dealer) { const el = CL.Psych.seatEl(o.dealer, { cls: 'dealer' }); els.opps.appendChild(el); seats.set(o.dealer.uid, el); }
+    if (o.me) { const el = CL.Psych.seatEl(o.me, { cls: 'mine', noName: true }); els.me.appendChild(el); seats.set(o.me.uid, el); }
+    else els.emoji.hidden = true;
+
+    // 관찰 창: 고른 상대 얼굴을 크게
+    const focusFace = els.focus.querySelector('.focus-face');
+    let focused = null;
+    function focus(a) {
+      if (focused) CL.Psych.removeView(focused, focusFace);
+      focused = a; focusFace.innerHTML = '';
+      if (!a) { els.focus.hidden = true; return; }
+      els.focus.hidden = false;
+      CL.Psych.addView(a, focusFace);
+      els.focus.querySelector('.focus-label').innerHTML = `<b>${U.esc(a.nick)}</b> 관찰 중${a.kind === 'ai' ? ` · ${CL.TIER_NAMES[a.tier]}` : ''}`;
+      seats.forEach((el, uid) => el.classList.toggle('watching', uid === a.uid));
+    }
+    els.opps.addEventListener('click', e => {
+      const s = e.target.closest('.seat'); if (!s) return;
+      const a = (o.opps || []).concat(o.dealer ? [o.dealer] : []).find(x => x.uid === +s.dataset.uid);
+      if (a && a.kind !== 'dealer') { CL.sound.click(); focus(a); }
+    });
+    els.emoji.addEventListener('click', e => {
+      const b = e.target.closest('.emo'); if (!b || !o.me) return;
+      CL.sound.click();
+      const ok = CL.Psych.emoji(o.me, b.dataset.k, o.trueVal ? o.trueVal() : 0);
+      if (!ok) log('표정 관리에 실패했어요. 속마음이 살짝 드러났어요.');
+    });
+    app.querySelector('#tLeave').onclick = async () => { if (!o.onLeave || await o.onLeave()) { CL.ui.lobby(); } };
+    app.querySelector('#tHelp').onclick = () => CL.ui.modal(helpHTML(o.help), [{ label: '닫기', value: true, primary: true }], { wide: true });
+
+    function log(msg) { els.log.textContent = msg; }
+    function setInfo(a, html) { const el = seats.get(a.uid); if (el) el.querySelector('.info').innerHTML = html; }
+    function setTurn(a) { seats.forEach((el, uid) => el.classList.toggle('turn', !!a && uid === a.uid)); }
+    function setOut(a, out) { const el = seats.get(a.uid); if (el) el.classList.toggle('out', !!out); }
+    function money(html) { els.money.innerHTML = html; }
+
+    // 버튼 묶음을 띄우고 고른 값을 돌려준다
+    function ask(buttons) {
+      return new Promise(resolve => {
+        els.actions.innerHTML = buttons.map((b, i) => `<button class="btn${b.primary ? ' primary' : ''}${b.cls ? ' ' + b.cls : ''}" data-i="${i}"${b.disabled ? ' disabled' : ''}>${b.label}</button>`).join('');
+        els.actions.onclick = e => {
+          const t = e.target.closest('button'); if (!t || t.disabled) return;
+          CL.sound.click();
+          els.actions.onclick = null; els.actions.innerHTML = '';
+          resolve(buttons[+t.dataset.i].value);
+        };
+      });
+    }
+    function clearActions() { els.actions.onclick = null; els.actions.innerHTML = ''; }
+
+    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions };
+  }
+
+  function helpHTML(key) {
+    // 설명서 내용을 그대로 보여 준다
+    return `<div class="manual">${(CL.ui.manualHTML && CL.ui.manualHTML(key)) || ''}</div>`;
+  }
+
+  // 사용자 행위자
+  CL.makeHumanActor = function () {
+    const p = CL.state.player, st = CL.playerStamina();
+    return CL.Psych.makeActor({ kind: 'human', char: CL.playerChar(), nick: p.nick, tier: 2, stats: p.stats, pers: { aggr: .5, bluff: .5, talk: 0 }, stamina: st.now, staminaMax: st.max });
+  };
+  CL.makeAIActor = function (c) {
+    return CL.Psych.makeActor({ kind: 'ai', char: c, nick: c.nick, tier: c.tier, stats: c.stats, pers: c.pers, aiId: c.id });
+  };
+  // 판이 끝나면 사용자 체력을 저장한다 (끝나면 20% 회복)
+  CL.saveHumanStamina = function (h) {
+    const p = CL.state.player;
+    p.stamina = Math.min(h.staminaMax, h.stamina + h.staminaMax * 0.2);
+    p.staminaAt = Date.now();
+    CL.save();
+  };
+
+  CL.table = { build };
+})();
