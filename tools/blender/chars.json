@@ -1,0 +1,8 @@
+{
+ "texture": 1024,
+ "preview": true,
+ "characters": [
+  {"name": "test_m", "gender": 1.0, "age": 0.55, "muscle": 0.55, "weight": 0.5, "race": {"caucasian": 0.9, "asian": 0.05, "african": 0.05},
+   "skin": "middleage_caucasian_male", "hair": "short02", "brows": "eyebrow002", "clothes": ["male_elegantsuit01", "shoes02"]}
+ ]
+}
