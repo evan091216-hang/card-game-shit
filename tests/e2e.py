@@ -91,6 +91,11 @@ async def to_lobby(pg):
     await pg.wait_for_timeout(500)
 
 
+async def offline(pg):
+    # 실제 Firebase 서버는 건드리지 않는다(온라인 흐름은 tests/online.js가 에뮬레이터로 검사)
+    await pg.route('**/js/firebase-config.js', lambda r: r.fulfill(body='window.CL_FIREBASE = null;', content_type='application/javascript'))
+
+
 def watch(pg, errs, tag):
     pg.on('pageerror', lambda e: errs.append(tag + ' PAGEERROR ' + str(e)))
     pg.on('console', lambda m: errs.append(tag + ' CONSOLE ' + m.text) if m.type == 'error' else None)
@@ -100,6 +105,7 @@ def watch(pg, errs, tag):
 async def flow_2d(b, url, errs):
     pg = await b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
     watch(pg, errs, '[2D]')
+    await offline(pg)
     await pg.goto(url + '?2d'); await pg.wait_for_timeout(500)
     await pg.screenshot(path=OUT + '01_title.png')
     await start_player(pg)
@@ -156,6 +162,7 @@ async def flow_2d(b, url, errs):
 async def flow_boot_error(b, url, errs):
     pg = await b.new_page(viewport={'width': 390, 'height': 844})
     watch(pg, [], '')  # 일부러 실패시키므로 콘솔 오류는 세지 않는다
+    await offline(pg)
     pg.on('pageerror', lambda e: errs.append('[오류화면] PAGEERROR ' + str(e)))
     await pg.route(CDN + '**', lambda r: r.abort())
     await pg.goto(url); await pg.wait_for_selector('.boot-error', timeout=20000)
@@ -168,6 +175,7 @@ async def flow_boot_error(b, url, errs):
 async def flow_3d(b, url, errs):
     pg = await b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
     watch(pg, errs, '[3D]')
+    await offline(pg)
     await route_three(pg)
     t0 = time.time()
     await pg.goto(url)
