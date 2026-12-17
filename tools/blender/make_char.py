@@ -13,7 +13,8 @@ from bl_ext.user_default.mpfb.services.objectservice import ObjectService
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 CFG = json.load(open(argv[0], encoding='utf-8'))
 OUT = argv[1]
-ONLY = set(argv[2:])
+ONLY = set(a for a in argv[2:] if not a.startswith('--'))
+DRY = '--dry' in argv
 os.makedirs(OUT, exist_ok=True)
 D = LocationService.get_user_data('')
 
@@ -68,6 +69,12 @@ def build(c):
         if kb.name != 'Basis' and TargetService.shapekey_name_to_expression_name(kb.name) not in KEEP and kb.name not in KEEP:
             base.shape_key_remove(kb)
     FaceService.interpolate_targets(base)
+    from bl_ext.user_default.mpfb.services.clothesservice import ClothesService
+    for ob in bpy.context.scene.objects:
+        if ob.type == 'MESH' and ob != base:
+            sk = ob.data.shape_keys
+            print('CHILD', ob.name, 'parent=', ob.parent and ob.parent.name, 'keys=', len(sk.key_blocks) if sk else 0, 'mhclo=', ClothesService.find_clothes_absolute_path(ob))
+    print('BASEKEYS', [k.name for k in base.data.shape_keys.key_blocks][:6], len(base.data.shape_keys.key_blocks))
     ExportService.bake_modifiers_remove_helpers(base, bake_masks=True, bake_subdiv=False, remove_helpers=True, also_proxy=False)
     return base, rig
 
@@ -146,6 +153,8 @@ for c in CFG['characters']:
         continue
     t0 = time.time()
     base, rig = build(c)
+    if DRY:
+        continue
     tint(c)
     shrink_textures(CFG.get('texture', 1024))
     stats = {'name': c['name'], 'objects': [], 'morphs': len(base.data.shape_keys.key_blocks) - 1 if base.data.shape_keys else 0}
