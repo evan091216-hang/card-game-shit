@@ -1,6 +1,9 @@
 import asyncio, time
 from playwright.async_api import async_playwright
-OUT='/home/claude/card-lounge/tests/shots/'
+import os, pathlib
+ROOT=pathlib.Path(__file__).resolve().parent.parent
+OUT=str(ROOT/'tests'/'shots')+'/'
+os.makedirs(OUT, exist_ok=True)
 async def main():
     import os; os.makedirs(OUT, exist_ok=True)
     async with async_playwright() as p:
@@ -9,7 +12,7 @@ async def main():
         errs=[]
         pg.on('pageerror', lambda e: errs.append('PAGEERROR '+str(e)))
         pg.on('console', lambda m: errs.append('CONSOLE '+m.text) if m.type=='error' else None)
-        await pg.goto('file:///home/claude/card-lounge/index.html')
+        await pg.goto((ROOT/'index.html').as_uri())
         await pg.wait_for_timeout(500)
         await pg.screenshot(path=OUT+'01_title.png')
         await pg.fill('#nick','테스터')

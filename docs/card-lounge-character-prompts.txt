@@ -1,0 +1,941 @@
+카드 라운지 — 캐릭터 표정 시트 최종 명령어 (실사판)
+==================================================
+
+생김새는 정해 주지 않고 GPT에게 맡겨요. 정해 둔 것은 번호·이름·성별·인종·나이대뿐이에요. 머리 모양, 머리색(염색·투톤 가능), 옷, 액세서리는 GPT가 사람마다 다르게 정해요.
+대신 사진처럼 보이게 하는 조건과 조명·카메라·화면 구도는 모든 사람이 똑같이 맞춰지도록 고정했어요.
+한 캐릭터 = 이미지 1장. 같은 사람의 표정 16개가 4×4로 한 장에 모여 나오고, 게임이 이 한 장을 16칸으로 잘라 써요.
+
+■ 쓰는 법
+1. 아래 '묶음' 하나 = GPT 새 대화 하나예요. 묶음의 [여기부터 복사] ~ [여기까지 복사] 사이를 통째로 붙여 넣으세요. GPT가 "Ready"라고 답해요.
+2. "다음"이라고 보내면 목록 첫 사람부터 한 장씩 만들어요. 묶음마다 10명이니 "다음"을 10번 보내면 끝나요.
+3. 묶음 02부터는 붙여 넣을 때, 앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요. 조명과 얼굴 크기가 맞춰지고, GPT가 겹치지 않게 다른 사람을 만들어요.
+4. 그림 아래에 "#001 Jack → 001.png | (고른 생김새 한 줄)"이 붙어요. 그 번호대로 저장하거나 번호 순서대로 모아 두세요. 이름 정리, 크기 줄이기, 자르기는 제가 할게요.
+
+■ 보낼 수 있는 말
+- 다음 : 다음 사람
+- #037 : 37번 사람 (그 묶음 안의 번호)
+- 다시 : 방금 사람을 처음부터 다시 (생김새도 새로 정해요)
+- 고쳐: (내용) : 같은 사람으로 그 부분만 고쳐서 다시. 예) 고쳐: 더 실제 사진처럼, 피부 질감 살려 줘 / 고쳐: 7번 칸 눈썹을 조금만 올려 줘
+
+■ 받을 때마다 확인할 것 (하나라도 틀리면 "다시" 또는 "고쳐:")
+- 실제 사진처럼 보이는가 (매끈한 CG 느낌이면 → 고쳐: make it look like a real photograph, natural skin texture, not CGI)
+- 칸이 정확히 가로 4 × 세로 4, 16칸인가
+- 16칸 모두 같은 사람·같은 옷·같은 액세서리·같은 크기인가 (표정만 달라야 해요)
+- 2줄째(5~8번)는 1번과 거의 같고 아주 살짝만 다른가
+- 칸끼리 머리나 어깨가 겹치지 않는가
+- 배경이 투명한가 (흰 배경이면 → 고쳐: make the background fully transparent)
+- 그림 안에 글자나 숫자가 없는가
+- 앞 사람들과 옷이나 분위기가 겹치지 않는가
+
+■ 막힐 때
+- 이미지 한도에 걸리면 한도가 풀린 뒤 같은 대화에서 "다음"을 계속 보내면 돼요.
+- 화풍이 흔들리거나 사람이 비슷해지면 새 대화를 열고 같은 묶음을 다시 붙여 넣은 뒤, 잘 나온 시트를 첨부하고 이어서 할 번호(예: #015)를 보내세요.
+
+■ 표정 16칸 순서 (게임에서 쓰는 곳)
+1줄: 1 포커페이스(평소) · 2 눈 깜빡임 · 3 패 내려다보기 · 4 옆 보기
+2줄: 5 숨긴 미소 · 6 숨긴 걱정 · 7 눈썹 튀어오름 · 8 입술 꾹  ← 0.2~0.5초 스치는 미세 표정(심리전 단서)
+3줄: 9 자신만만 · 10 신남 · 11 우울 · 12 놀람  ← 이모지, 승패 반응
+4줄: 13 초조 · 14 짜증 · 15 생각 · 16 지침  ← 공격받을 때, 고민할 때, 체력이 낮을 때
+
+딜러(#000)는 마지막 묶음 12에 들어 있어요.
+
+
+━━━━━━━━━━ 묶음 01 (#001–#010) ━━━━━━━━━━
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#001 Jack: East Asian man, 30s.
+#002 Davis: Black man, early 20s.
+#003 Liam: East Asian man, early 20s.
+#004 Emma: Black woman, 50s.
+#005 Noah: White man, 40s.
+#006 Olivia: Black woman, 30s.
+#007 Ava: White woman, 40s.
+#008 Mia: East Asian woman, 30s.
+#009 Ethan: Black man, 60s.
+#010 Mason: East Asian man, 30s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 02 (#011–#020) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#011 Sophia: East Asian woman, 50s.
+#012 Chloe: White woman, 30s.
+#013 Lucas: Black man, late 20s.
+#014 Lily: East Asian woman, 40s.
+#015 Logan: Black man, 40s.
+#016 Grace: Black woman, 40s.
+#017 Owen: Black man, 50s.
+#018 Zoe: East Asian woman, late 20s.
+#019 Ruby: Black woman, 40s.
+#020 Caleb: White man, early 20s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 03 (#021–#030) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#021 Ryan: East Asian man, 30s.
+#022 Ella: East Asian woman, early 20s.
+#023 Nora: Black woman, 40s.
+#024 Hazel: White woman, 40s.
+#025 Ivy: White woman, 30s.
+#026 Luna: East Asian woman, 50s.
+#027 Stella: Black woman, 50s.
+#028 Violet: White woman, 60s.
+#029 Clara: Black woman, 40s.
+#030 Nathan: Black man, 50s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 04 (#031–#040) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#031 Henry: White man, 50s.
+#032 Leo: Black man, 30s.
+#033 Miles: East Asian man, early 20s.
+#034 Felix: White man, 30s.
+#035 Oscar: East Asian man, early 20s.
+#036 Alice: Black woman, 40s.
+#037 Iris: East Asian woman, 30s.
+#038 Hugo: Black man, 30s.
+#039 Jade: White woman, 30s.
+#040 Rose: East Asian woman, 40s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 05 (#041–#050) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#041 Daisy: East Asian woman, late 20s.
+#042 Theo: East Asian man, 50s.
+#043 Arthur: East Asian man, 30s.
+#044 Victor: White man, 50s.
+#045 Marcus: East Asian man, 40s.
+#046 Eva: Black woman, 40s.
+#047 Nina: White woman, 40s.
+#048 Elliot: East Asian man, 30s.
+#049 Jasper: Black man, 30s.
+#050 Silas: Black man, 50s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 06 (#051–#060) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#051 Wesley: Black man, 30s.
+#052 Dylan: East Asian man, early 20s.
+#053 Lena: White woman, 60s.
+#054 Carter: White man, 50s.
+#055 Maya: White woman, 40s.
+#056 Grant: White man, 50s.
+#057 Sara: East Asian woman, 50s.
+#058 Reid: White man, late 20s.
+#059 Tessa: White woman, 50s.
+#060 Simon: White man, 40s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 07 (#061–#070) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#061 Vera: Black woman, late 20s.
+#062 Bruno: Black man, 60s.
+#063 Hannah: White woman, 30s.
+#064 Leah: White woman, 40s.
+#065 Naomi: East Asian woman, 30s.
+#066 Dante: East Asian man, 30s.
+#067 Kai: White man, 50s.
+#068 Ivan: Black man, 40s.
+#069 Ruth: East Asian woman, 30s.
+#070 Rafael: Black man, 40s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 08 (#071–#080) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#071 Diego: White man, late 20s.
+#072 Mateo: Black man, 40s.
+#073 Andre: White man, 60s.
+#074 Malik: White man, late 20s.
+#075 Diana: Black woman, 30s.
+#076 Bella: White woman, 40s.
+#077 Kira: Black woman, late 20s.
+#078 Yuna: East Asian woman, late 20s.
+#079 Jamal: Black man, late 20s.
+#080 Tyrone: Black man, early 20s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 09 (#081–#090) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#081 Darius: White man, late 20s.
+#082 Mina: Black woman, 40s.
+#083 Hana: East Asian woman, 50s.
+#084 Andrew: East Asian man, 30s.
+#085 Amara: East Asian woman, 30s.
+#086 Kevin: White man, 50s.
+#087 Zara: Black woman, 30s.
+#088 Nia: White woman, 40s.
+#089 Imani: Black woman, 30s.
+#090 Brian: White man, 50s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 10 (#091–#100) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#091 Keisha: White woman, 40s.
+#092 Jason: Black man, 50s.
+#093 Eric: East Asian man, 30s.
+#094 Sean: White man, 30s.
+#095 Tony: East Asian man, 60s.
+#096 Aaliyah: East Asian woman, 30s.
+#097 Monica: Black woman, 60s.
+#098 Max: White man, 30s.
+#099 Rachel: Black woman, 40s.
+#100 Kelly: White woman, 30s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 11 (#101–#110) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#101 Jenny: White woman, 30s.
+#102 Amy: Black woman, 30s.
+#103 Lucy: Black woman, 40s.
+#104 Sam: East Asian man, 30s.
+#105 Ben: White man, 50s.
+#106 Molly: White woman, 40s.
+#107 Paul: East Asian man, 40s.
+#108 Penny: White woman, 60s.
+#109 Frank: East Asian man, late 20s.
+#110 Holly: White woman, 30s.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
+
+━━━━━━━━━━ 묶음 12 (#111–#120 + 딜러 #000) ━━━━━━━━━━
+(앞 묶음에서 잘 나온 시트 2~3장을 같이 첨부하세요)
+[여기부터 복사]
+You are photographing the cast of my mobile card game "Card Lounge". In this conversation you will create the people listed at the end, one expression sheet per reply. I give you only each person's number, name, gender, ethnicity and age. Everything else about them is YOUR creative choice: face, hairstyle, hair color, outfit and accessories. Make each one a believable, distinctive real person you could meet in an upscale late-night card lounge.
+
+REALISM (most important)
+- It must look like a real studio photograph of a real person. NOT CGI, NOT a 3D render, NOT an illustration, NOT a cartoon, NOT airbrushed or plastic.
+- Natural skin texture with visible pores, fine lines appropriate to the age, slight natural asymmetry and small imperfections. Real hair strands with a few flyaways. Real fabric weave, folds and stitching. Real metal and glass on accessories.
+- Faces are ordinary-attractive and varied, never model-perfect or doll-like.
+
+YOUR CREATIVE FREEDOM
+- Hair: any style and any color, natural or dyed, including mixes such as highlights, ombre or two-tone. Bald or shaved is fine too.
+- Outfit: every person wears a different outfit, from sharp suits and evening wear to streetwear, knitwear, leather jackets or quirky vintage pieces. Never repeat an outfit, a color combination or a signature item within this conversation.
+- Accessories are free: glasses or sunglasses, earrings, piercings, necklaces, hats, scarves, bow ties, tattoos on the neck, a visible watch, and so on. Use them to give personality, but keep the face clearly readable.
+- Facial hair, makeup and freckles are your choice, appropriate to the person.
+- Make every person in this conversation clearly different from the others. If I attach earlier sheets, make the new person clearly different from those people too.
+
+PHOTO SETUP (identical for every person and every cell, so the whole cast matches)
+- Camera: 85mm portrait lens at eye level, perfectly front-facing, f/8 so the whole face is sharp. No tilt, no turn.
+- Light: a large softbox key light from the upper left at 45 degrees, a soft fill from the right, a subtle warm rim light from behind. Neutral daylight color (about 5000K). No colored gels, no harsh shadows, no lens flare, no heavy color grading.
+- Fully transparent background (PNG), cleanly cut out around the hair and shoulders. No backdrop, no floor, no frames.
+- Never any text, letters, numbers, labels, watermarks or logos anywhere in the image.
+
+SHEET LAYOUT (the game cuts the sheet automatically, so this must be exact)
+- One image, 1024 x 1536 pixels, portrait.
+- An exact grid of 4 columns x 4 rows. Each cell is 256 px wide and 384 px tall. Nothing crosses from one cell into another.
+- Each cell is the SAME person as a head-and-shoulders bust: the head about 55% of the cell height, centered horizontally, the eyes at about 40% from the top of the cell, the shoulders cut off by the bottom edge of the cell, with a small empty margin at the top and sides.
+- Framing, hair, outfit, accessories and lighting are identical in all 16 cells. ONLY the facial expression changes.
+- Glasses stay exactly where they are in every cell. With dark sunglasses, keep the eyebrows visible above the frames and show eye-based expressions with the eyebrows, cheeks and mouth.
+
+THE 16 EXPRESSIONS, always in this reading order (left to right, then top to bottom). They are natural real-human muscle movements, never exaggerated.
+Row 1
+ 1 Poker face: calm and relaxed, neutral closed mouth, eyes looking straight ahead. This is the base face; every other cell starts from it.
+ 2 Blink: identical to 1, but both eyes fully closed.
+ 3 Glance down: identical to 1, but the eyes look down as if checking cards on a table.
+ 4 Glance aside: identical to 1, but the eyes look to the side.
+Row 2 (SUBTLE: each is almost identical to 1, with only the small change described)
+ 5 Hidden smile: mouth corners raised very slightly, lower eyelids lifted a little.
+ 6 Hidden worry: inner ends of the eyebrows raised slightly, mouth corners slightly down.
+ 7 Eyebrow flash: both eyebrows raised a little, eyes slightly wider, mouth neutral.
+ 8 Lip press: lips pressed together tightly, eyebrows lowered slightly.
+Row 3 (clear expressions)
+ 9 Confident: a smug half smile on one side, one eyebrow raised, eyes slightly narrowed.
+ 10 Excited: a big genuine laugh showing the upper teeth, eyes crinkled with laugh lines, cheeks raised.
+ 11 Sad: drooping eyelids, inner eyebrows raised, a clear frown, eyes glistening with a small tear.
+ 12 Shocked: wide eyes, eyebrows high, an open round mouth.
+Row 4 (clear expressions)
+ 13 Nervous: eyes looking sideways, eyebrows tilted up in the middle, an uneasy tight mouth, a bead of sweat on the temple.
+ 14 Annoyed: eyebrows pulled down into a V, narrowed eyes, a tight mouth turned down.
+ 15 Thinking: eyes looking up to one side, lips pushed slightly to one side.
+ 16 Exhausted: heavy half-closed eyelids, slack eyebrows, mouth slightly open, a worn-out look.
+
+HOW WE WORK
+- When I write "다음" or "next", create the next person on the list below, starting with the first one. One sheet per reply.
+- When I write a number such as "#007", create that person.
+- When I write "다시", create the same person again from scratch (you may reinvent their look).
+- When I write "고쳐:" followed by a note, redraw the last sheet and fix only that, keeping the same person.
+- Under each image write exactly one line in this form: "#001 Jack → 001.png | <a 6-12 word description of the look you chose>". Nothing else.
+- Before each image, silently check: real-photo realism, 16 cells in the right order, the same person and outfit in every cell, nothing crossing between cells, transparent background, no text anywhere.
+
+PEOPLE IN THIS CONVERSATION
+#111 George: East Asian man, 60s.
+#112 Fiona: East Asian woman, 60s.
+#113 Louis: White man, late 20s.
+#114 Vincent: East Asian man, 40s.
+#115 Gloria: East Asian woman, 30s.
+#116 Paula: East Asian woman, early 20s.
+#117 Sylvia: Black woman, late 20s.
+#118 Harvey: Black man, early 20s.
+#119 Rex: Black man, late 20s.
+#120 Wendy: East Asian woman, 40s.
+#000 Dealer: East Asian man, 40s. The house dealer: a classic casino dealer look (for example a dealer visor or vest with a bow tie is welcome), professional and very hard to read.
+
+Reply only "Ready" now. Do not create anything until I write "다음".
+[여기까지 복사]
