@@ -272,8 +272,9 @@
       const sorted = g.hands[0].slice().sort((a, b) => (a.s + String(a.r).padStart(2, '0')).localeCompare(b.s + String(b.r).padStart(2, '0')));
       // 손패가 많아지면 카드를 더 겹쳐서 한 화면에 들어오게
       const W = Math.max(240, T.els.hand.clientWidth - 12), cnt = sorted.length;
-      const per = cnt > 1 ? Math.max(13, Math.min(40, (W - 56) / (cnt - 1))) : 40;
-      T.els.hand.innerHTML = sorted.map(c => `<button class="hcard${legalIds.has(c.id) ? ' ok' : (highlight ? ' no' : '')}" style="margin-left:${Math.round(per - 56)}px" data-id="${c.id}" ${legalIds.has(c.id) ? '' : 'disabled'}>${C.cardSVG(c)}</button>`).join('');
+      const cw = parseFloat(getComputedStyle(T.els.hand).getPropertyValue('--cw')) || 56, k = cw / 56; // 노트북은 카드가 더 크다
+      const per = cnt > 1 ? Math.max(13 * k, Math.min(40 * k, (W - cw) / (cnt - 1))) : 40 * k;
+      T.els.hand.innerHTML = sorted.map(c => `<button class="hcard${legalIds.has(c.id) ? ' ok' : (highlight ? ' no' : '')}" style="margin-left:${Math.round(per - cw)}px" data-id="${c.id}" ${legalIds.has(c.id) ? '' : 'disabled'}>${C.cardSVG(c)}</button>`).join('');
       T.setTurn(actors[g.turn]);
     }
 

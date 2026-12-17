@@ -157,7 +157,7 @@ table.rec { width: 100%; border-collapse: collapse; font-size: 14px; margin-top:
 .me-seat .seat .face { width: 52px; height: 58px; }
 .emojis { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 3px; }
 .emo { min-height: 44px; font-size: 22px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; padding: 0; }
-.hand { display: flex; justify-content: flex-start; padding: 14px 4px 4px; overflow-x: auto; min-height: 98px; }
+.hand { --cw: 56px; display: flex; justify-content: flex-start; padding: 14px 4px 4px; overflow-x: auto; min-height: 98px; }
 .hcard { border: 0; padding: 0; background: none; margin-left: -16px; flex: none; cursor: pointer; transition: transform .12s; }
 .hcard:first-child { margin-left: auto !important; }
 .hcard:last-child { margin-right: auto; }
@@ -236,10 +236,10 @@ svg.card.big { width: 74px; }
 .hl-pts { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--muted); min-width: 64px; }
 .hl-pts b { font-size: 22px; color: var(--gold); }
 .hl-pts small { font-size: 11px; color: #ff9a85; }
-.hl-melds { display: flex; gap: 6px; overflow-x: auto; padding: 2px 4px 4px; min-height: 52px; align-items: flex-start; scrollbar-width: thin; }
+.hl-melds { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 4px 4px; min-height: 64px; align-items: flex-start; }
 .hl-meld { flex: none; display: flex; align-items: flex-end; padding: 14px 4px 3px; position: relative; background: rgba(0,0,0,.28); border: 1px solid var(--line); border-radius: 8px; }
-.hl-meld i { position: absolute; top: 1px; left: 5px; font-style: normal; font-size: 10px; color: var(--muted); }
-.hl-meld svg.card.mini { width: 26px; height: auto; margin-left: -8px; }
+.hl-meld i { position: absolute; top: 1px; left: 5px; font-style: normal; font-size: 11px; color: var(--muted); }
+.hl-meld svg.card.mini { width: 38px; height: auto; margin-left: -15px; }
 .hl-meld svg.card.mini:first-of-type { margin-left: 0; }
 .hcard.sel { transform: translateY(-14px); }
 .hcard.sel svg.card { outline: 3px solid #fff !important; }
@@ -404,3 +404,39 @@ input, select, textarea { background: #0d0a09; border: 1px solid var(--brass-lo)
 .g-desc .gift { color: var(--brass-hi, #e2c77a); }
 .row2 .field { grid-template-columns: auto 1fr; gap: 8px; }
 .row2 .field select { min-width: 0; padding-left: 8px; padding-right: 4px; }
+
+/* ===== 노트북·가로 화면: 3D 테이블은 왼쪽, 내 패·버튼은 오른쪽 패널 ===== */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  #app:has(.table-screen.three) { max-width: none; padding: 0 0 0 16px; }
+  .table-screen.three {
+    display: grid; height: 100vh; height: 100dvh;
+    grid-template-columns: minmax(0, 1fr) clamp(400px, 34vw, 560px);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas: "bar center" "stage center" "stage log" "stage me" "stage hand" "stage act";
+  }
+  .table-screen.three .tbar { grid-area: bar; }
+  .table-screen.three .stage-area { grid-area: stage; min-height: 0; }
+  .table-screen.three .center { grid-area: center; margin: 0; border-radius: 0; min-height: 0; overflow-y: auto; background: var(--grain), rgba(14,10,9,.95); border-left: 1px solid rgba(201,162,60,.25); }
+  .table-screen.three .tlog, .table-screen.three .me-row, .table-screen.three .hand, .table-screen.three .actions { border-left: 1px solid rgba(201,162,60,.25); }
+  .table-screen.three .tlog { grid-area: log; margin: 0; font-size: 15px; }
+  .table-screen.three .me-row { grid-area: me; margin: 0; background: linear-gradient(90deg, rgba(14,10,9,0) 0, rgba(14,10,9,0) 76px, rgba(14,10,9,.95) 86px); }
+  .table-screen.three .tlog, .table-screen.three .hand, .table-screen.three .actions { background: var(--grain), rgba(14,10,9,.95); }
+  .table-screen.three .hand { grid-area: hand; margin: 0; padding: 16px 10px 8px; min-height: 120px; }
+  .table-screen.three .actions { grid-area: act; margin: 0; padding: 6px 10px 14px; }
+  .table-screen.three .actions .btn { min-height: 50px; font-size: 16px; }
+  .table-screen.three .focus { right: 12px; top: 8px; }
+  .table-screen.three .focus-face { width: 150px; height: 168px; }
+  /* 카드 크게 */
+  .table-screen svg.card { width: 74px; }
+  .table-screen svg.card.big { width: 92px; }
+  .table-screen .hcard svg.card { width: 80px; }
+  .table-screen .hand { --cw: 80px; }
+  .table-screen .hd-board svg.card { width: 70px; }
+  .table-screen .hd-slot { width: 70px; height: 98px; }
+  .table-screen .hd-hole svg.card.big { width: 104px; }
+  .table-screen .hd-row .cs svg.card { width: 40px; }
+  .table-screen .hd-show { max-width: none; }
+  .table-screen .hl-meld svg.card.mini { width: 48px; margin-left: -18px; }
+  .table-screen .hl-meld svg.card.mini:first-of-type { margin-left: 0; }
+  .table-screen.hd .center { min-height: 0; }
+}

@@ -51,9 +51,10 @@
       const part = E.bestPartition(g.hands[0]);
       const inM = new Set(); part.melds.forEach(m => m.forEach(c => inM.add(c.id)));
       const W = Math.max(240, T.els.hand.clientWidth - 12), cnt = sorted.length;
-      const per = cnt > 1 ? Math.max(18, Math.min(44, (W - 56) / (cnt - 1))) : 44;
+      const cw = parseFloat(getComputedStyle(T.els.hand).getPropertyValue('--cw')) || 56, k = cw / 56; // 노트북은 카드가 더 크다
+      const per = cnt > 1 ? Math.max(18 * k, Math.min(44 * k, (W - cw) / (cnt - 1))) : 44 * k;
       const act = mode === 'act';
-      T.els.hand.innerHTML = sorted.map(c => `<button class="hcard${act ? ' ok' : ''}${sel.has(c.id) ? ' sel' : ''}${inM.has(c.id) ? ' mk' : ''}" style="margin-left:${Math.round(per - 56)}px" data-id="${c.id}" ${act ? '' : 'disabled'}>${C.cardSVG(c)}</button>`).join('');
+      T.els.hand.innerHTML = sorted.map(c => `<button class="hcard${act ? ' ok' : ''}${sel.has(c.id) ? ' sel' : ''}${inM.has(c.id) ? ' mk' : ''}" style="margin-left:${Math.round(per - cw)}px" data-id="${c.id}" ${act ? '' : 'disabled'}>${C.cardSVG(c)}</button>`).join('');
       T.setTurn(actors[g.turn]);
     }
 

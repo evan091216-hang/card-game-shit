@@ -216,4 +216,5 @@ async def main():
     print('\n'.join(errs) or 'no errors')
     if errs: raise SystemExit(1)
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

@@ -996,7 +996,11 @@ function fitGameCamera() {
   camera.fov = portrait ? 58 : 44;
   // 3D가 보이는 영역의 가운데(위쪽)로 시점을 옮긴다
   const stageFrac = ST.stageFrac || 0.5;
-  camera.setViewOffset(W, H, 0, H * (0.5 - stageFrac * 0.5) * (portrait ? 1 : 0.6), W, H);
+  // 가로 화면(노트북): 오른쪽 패널을 뺀 왼쪽 영역 가운데로 테이블을 옮긴다
+  const sa = rectOf(document.querySelector('.stage-area'));
+  const side = sa && sa.right < W - 200 ? W - sa.right : 0;
+  ST.sideFrac = side / W;
+  camera.setViewOffset(W, H, side / 2, side ? 0 : H * (0.5 - stageFrac * 0.5) * (portrait ? 1 : 0.6), W, H);
   camera.aspect = aspect; camera.updateProjectionMatrix();
   // 모든 상대 머리가 들어올 때까지 뒤로 물러난다
   const heads = [];
@@ -1015,7 +1019,7 @@ function fitGameCamera() {
     for (const h of heads) {
       for (const dx of [-0.24, 0.24]) {
         _v.set(h.x + dx * Math.cos(Math.atan2(h.x, -h.z)), h.y + 0.1, h.z); _v.project(camera);
-        if (Math.abs(_v.x) > 0.9 || _v.y > yMax) { ok = false; break; }
+        if (_v.x < -0.9 || _v.x > 0.9 - 2 * ST.sideFrac || _v.y > yMax) { ok = false; break; }
       }
       if (!ok) break;
     }
@@ -1470,8 +1474,8 @@ const stage = {
     const own = ST.tableCards.filter(m => m.userData.owner === (a && a.uid)).length;
     cards.forEach((card, k) => {
       const dir = new V3(-base.z, 0, base.x).normalize();
-      const to = base.clone().addScaledVector(dir, (own + k - 1) * 0.045).add(_v.set(0, (own + k) * 0.0006, 0));
-      setTimeout(() => flyCard(from, to, card, { keep: 'meld', dur: 380, yaw: Math.atan2(-base.x, -base.z) + Math.PI }).then(m => { m.userData.owner = a && a.uid; }), k * 90);
+      const to = base.clone().addScaledVector(dir, (own + k - 1) * 0.058).add(_v.set(0, (own + k) * 0.0006, 0));
+      setTimeout(() => flyCard(from, to, card, { keep: 'meld', dur: 380, s1: 1.3, yaw: Math.atan2(-base.x, -base.z) + Math.PI }).then(m => { m.userData.owner = a && a.uid; }), k * 90);
     });
   },
   thank(a, card) {
