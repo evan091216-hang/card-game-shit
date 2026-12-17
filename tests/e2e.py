@@ -7,7 +7,7 @@ os.makedirs(OUT, exist_ok=True)
 async def main():
     import os; os.makedirs(OUT, exist_ok=True)
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b = await p.chromium.launch(**({'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {}))
         pg = await b.new_page(viewport={'width':390,'height':844}, device_scale_factor=2)
         errs=[]
         pg.on('pageerror', lambda e: errs.append('PAGEERROR '+str(e)))
