@@ -22,6 +22,23 @@ export function modelFor(ch) {
   const g = MODELS[ch.gender] || MODELS.남성, list = g[ch.race] || g.백인;
   return list[(ch.id || 0) % list.length];
 }
+// 정장 색: 차콜·네이비·블랙·버건디·포레스트·브라운·크림 (라운지 팔레트에 맞춘 차분한 색)
+const SUIT = ['#33363d', '#232c45', '#1b1b1f', '#4d1a22', '#1f3a2b', '#3f3127', '#b9b0a0', '#2c2c34'];
+// 그림의 평균 밝기(선형 근사). 한 번 재고 저장한다.
+const avgCache = new WeakMap();
+function texAvg(tex) {
+  if (!tex || !tex.image) return 0.5;
+  if (avgCache.has(tex)) return avgCache.get(tex);
+  let v = 0.5;
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 16;
+    const g = c.getContext('2d'); g.drawImage(tex.image, 0, 0, 16, 16);
+    const d = g.getImageData(0, 0, 16, 16).data; let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { sum += Math.pow((d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15) / 255, 2.2); n++; }
+    if (n) v = Math.max(0.05, sum / n);
+  } catch (e) { /* 그림을 못 읽으면 중간값 */ }
+  avgCache.set(tex, v); return v;
+}
 const HAIR_TINT = { 검정: '#3a3330', 파랑: '#5d6f9c', 노랑: '#f2d08a', 빨강: '#c0583e' };
 
 // ---------- 불러오기 (한 모델은 한 번만 받고, 자리마다 뼈대째 복제) ----------
@@ -41,9 +58,14 @@ function prepare(scene) {
     const m = o.material, n = (m.name || '').toLowerCase();
     // Blender 내보내기는 모든 재질을 반투명으로 낸다: 몸·옷·이는 불투명, 머리카락·눈썹·속눈썹만 알파 컷
     const cut = /eyebrow|eyelash|hair|short|long|bob|braid|ponytail|afro/.test(n);
+    const hair = cut && !/eyebrow|eyelash/.test(n);
     m.transparent = false; m.depthWrite = true; m.alphaTest = cut ? 0.35 : 0; m.side = cut ? THREE.DoubleSide : THREE.FrontSide;
+    // 머리카락·눈썹 가장자리가 계단처럼 잘려 보이지 않게: 불투명 몸 뒤에 반투명으로 섞어 그린다
+    if (cut) { m.transparent = true; m.alphaTest = hair ? 0.1 : 0.04; m.depthWrite = hair; o.renderOrder = hair ? 2 : 3; }
     m.roughness = /body/.test(n) ? 0.62 : (cut ? 0.55 : 0.8); m.metalness = 0;
-    if (/body/.test(n)) { m.color.set('#ffffff'); }
+    // 피부: 흰색 그대로면 조명 아래 하얗게 뜬다. 살짝 눌러서 혈색을 남긴다
+    if (/body/.test(n)) { m.color.set('#d9c8bc'); }
+    if (/low-poly|eye$/.test(n)) { m.color.set('#e6e0da'); m.roughness = 0.25; }
     o.castShadow = !cut; o.receiveShadow = true; o.frustumCulled = false;
   });
 }
@@ -80,12 +102,14 @@ function faceWeights(p, talk) {
   s('browDownRight', pos(p.bLi * 0.7 + p.bLo * 0.3) / 6); s('browDownLeft', pos(p.bRi * 0.7 + p.bRo * 0.3) / 6);
   s('browOuterUpRight', -p.bLo / 8); s('browOuterUpLeft', -p.bRo / 8);
   const open = clamp(p.open, 0, 1.4);
-  s('eyeBlinkLeft', 1 - open); s('eyeBlinkRight', 1 - open);
+  // 실사 눈꺼풀은 2D보다 훨씬 많이 덮여 보인다: 반쯤 감기는 구간은 약하게, 깜빡임(0)은 완전히
+  const shut = Math.pow(clamp(1 - open, 0, 1), 1.7);
+  s('eyeBlinkLeft', shut); s('eyeBlinkRight', shut);
   s('eyeWideLeft', (open - 1) / 0.3); s('eyeWideRight', (open - 1) / 0.3);
   const smileR = p.curve * 0.13 - p.cL * 0.16, smileL = p.curve * 0.13 - p.cR * 0.16;
   s('mouthSmileRight', smileR); s('mouthSmileLeft', smileL);
   s('mouthFrownRight', -smileR * 1.1); s('mouthFrownLeft', -smileL * 1.1);
-  s('eyeSquintLeft', p.low * 0.7 + pos(smileL) * 0.3); s('eyeSquintRight', p.low * 0.7 + pos(smileR) * 0.3);
+  s('eyeSquintLeft', p.low * 0.45 + pos(smileL) * 0.25); s('eyeSquintRight', p.low * 0.45 + pos(smileR) * 0.25);
   s('cheekSquintLeft', pos(smileL) * 0.6); s('cheekSquintRight', pos(smileR) * 0.6);
   s('jawOpen', (clamp(p.mOpen, 0, 11) + talk) / 11 * 0.55);
   s('mouthPucker', p.round * 0.8);
@@ -114,15 +138,24 @@ export class RealCharacter {
     model.traverse(o => {
       if (!o.isMesh) return;
       o.material = o.material.clone();
+      // 눈: MakeHuman 갈색 눈 그림은 붉은기가 강해 조명 아래 빨갛게 빛난다. 채도를 덜어 자연스러운 색으로
+      if (/low-poly/.test(o.material.name.toLowerCase())) o.material.onBeforeCompile = sh => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+          '#include <map_fragment>\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.5);');
+      };
       const n = o.material.name.toLowerCase();
       if (/hair|short|long|bob|braid|ponytail|afro/.test(n) && !/eyebrow|eyelash/.test(n)) {
         if (ch.hair === '대머리') o.visible = false; else if (HAIR_TINT[ch.hair]) o.material.color.set(HAIR_TINT[ch.hair]);
       }
-      if (/suit|casual|elegant|work|sport/.test(n) && ch.outfit && ch.outfit.c1) {
-        // 2D 옷 색을 그대로 쓰면 원색이라 싸 보인다: 채도를 빼고 밝게 섞어 은은한 색조만 남긴다
-        const hsl = {}; o.material.color.set(ch.outfit.c1).getHSL(hsl);
-        o.material.color.setHSL(hsl.h, hsl.s * 0.3, 0.78);
+      if (/suit|casual|elegant|work|sport/.test(n)) {
+        // Blender의 색 섞기 노드는 glTF로 안 넘어온다: 여기서 라운지 팔레트 색을 입힌다.
+        // 그림 평균 밝기로 나눠서, 밝은 줄무늬 정장이든 어두운 정장이든 같은 색감이 나오게 한다.
+        const want = new THREE.Color(SUIT[Math.floor(rnd(5) * SUIT.length)]);
+        const avg = texAvg(o.material.map);
+        o.material.color.setRGB(Math.min(1.6, want.r / avg), Math.min(1.6, want.g / avg), Math.min(1.6, want.b / avg));
+        o.material.roughness = 0.72; o.material.sheen = 0;
       }
+      if (/shoes/.test(n)) o.material.color.set('#3a3430');
       o.layers.enable(2);
       if (o.morphTargetDictionary) {
         const map = MORPHS.map(k => o.morphTargetDictionary[k] ?? -1);
@@ -130,6 +163,17 @@ export class RealCharacter {
       }
     });
     const B = this.B = bones(model);
+    // 손가락: 쉬는 자세는 쫙 편 손이라 어색하다. 마디마다 안쪽(X축)으로 살짝 굽힌다 (카드 든 왼손은 더 많이)
+    for (const sd of ['l', 'r']) {
+      const k = sd === 'l' ? 1.5 : 1;
+      for (const f of ['index', 'middle', 'ring', 'pinky']) {
+        const extra = f === 'pinky' ? 0.15 : f === 'ring' ? 0.08 : 0;
+        [0.28, 0.42, 0.3].forEach((a, i) => { const b = B[f + '_0' + (i + 1) + '_' + sd]; if (b) b.quaternion.multiply(_q1.setFromAxisAngle(AX, (a + extra) * k)); });
+      }
+      const t2 = B['thumb_02_' + sd], t3 = B['thumb_03_' + sd];
+      if (t2) t2.quaternion.multiply(_q1.setFromAxisAngle(AX, 0.2 * k));
+      if (t3) t3.quaternion.multiply(_q1.setFromAxisAngle(AX, 0.25 * k));
+    }
     model.updateWorldMatrix(true, true);
     const inv = new Q(); model.getWorldQuaternion(inv); inv.invert();
     this.j = {};

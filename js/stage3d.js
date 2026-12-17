@@ -18,7 +18,7 @@ const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
 function hash(n) { let x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
 // ---------- 재사용 임시 객체 (매 프레임 새로 만들지 않는다) ----------
-const _v = new V3(), _v2 = new V3(), _v3 = new V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
+const _v = new V3(), _v2 = new V3(), _v3 = new V3(), _v4 = new V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
 
 // ================= 렌더러 =================
 let renderer, scene, camera, composer, bloom, pmrem;
@@ -880,9 +880,12 @@ function buildMain() {
   const rim = new THREE.DirectionalLight('#ffb070', 1.6); rim.position.set(0.5, 2.2, -3.5); scene.add(rim);
   const fill = new THREE.DirectionalLight('#9fb6ff', 0.35); fill.position.set(2.5, 1.6, 2.5); scene.add(fill);
   // 내 자리 얼굴을 비추는 약한 전구(테이블 위 촛불 같은 느낌)
-  const me = new THREE.PointLight('#ffc98a', 2.2, 2.4, 2); me.position.set(0, 1.25, 0.75); scene.add(me);
+  const me = new THREE.PointLight('#ffc98a', 1.3, 2.4, 2); me.position.set(0, 1.25, 0.75); scene.add(me);
   // 관찰 창(층 2)에서도 같은 조명을 쓴다
   scene.traverse(o => { if (o.isLight) o.layers.enable(2); });
+  // 관찰 창(얼굴 클로즈업)에서만 켜지는 얼굴 조명 (layer 2 전용)
+  T.pipKey = new THREE.DirectionalLight('#ffe2c4', 0.6); T.pipFill = new THREE.DirectionalLight('#c8d6ff', 0.2);
+  for (const L of [T.pipKey, T.pipFill]) { L.layers.set(2); scene.add(L, L.target); }
   // 카드 더미
   T.deck = new THREE.Group();
   const deckBox = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.112), [mat('#eee8da'), mat('#eee8da'), backMat(), mat('#eee8da'), mat('#eee8da'), mat('#eee8da')]);
@@ -1120,10 +1123,24 @@ function renderPip(c, el, mirror) {
   const H = window.innerHeight;
   c.worldHead(_v);
   // 얼굴 정면 쪽 방향
-  c.head.getWorldDirection(_v2); _v2.y = 0; _v2.normalize();
-  pipCam.position.copy(_v).addScaledVector(_v2, 0.62).add(_v3.set(0, 0.03, 0));
-  pipCam.lookAt(_v.x, _v.y - 0.005, _v.z);
-  pipCam.aspect = r.width / r.height; pipCam.fov = 30; pipCam.updateProjectionMatrix();
+  c.head.getWorldDirection(_v2);
+  if (c.real) {
+    // 실사: 고개를 숙여도 얼굴 정면에서 찍는다(정수리만 보이지 않게). 숙임은 일부만 따라가고 위아래로 제한
+    const fy = mirror ? THREE.MathUtils.clamp(_v2.y, -0.7, 0.1) : THREE.MathUtils.clamp(_v2.y, -0.45, 0.1) * 0.8; // 내 얼굴: 패를 내려다봐도 눈이 보이게 숙인 만큼 아래에서 _v2.y = 0; _v2.normalize().multiplyScalar(Math.sqrt(1 - fy * fy)); _v2.y = fy;
+    _v.y -= 0.025; // 눈과 입 사이를 가운데로
+    pipCam.position.copy(_v).addScaledVector(_v2, 0.7).add(_v3.set(0, 0.015, 0));
+    pipCam.lookAt(_v);
+    // 얼굴 전용 조명: 카메라 옆 위에서 부드러운 주광, 반대쪽에서 약한 보조광 (관찰 창에서만 켜진다)
+    _v3.set(0, 1, 0).cross(_v2).normalize();
+    T.pipKey.position.copy(pipCam.position).addScaledVector(_v3, mirror ? -0.35 : 0.35).add(_v4.set(0, 0.3, 0)); T.pipKey.target.position.copy(_v);
+    T.pipFill.position.copy(pipCam.position).addScaledVector(_v3, mirror ? 0.4 : -0.4); T.pipFill.target.position.copy(_v);
+    T.pipKey.target.updateMatrixWorld(); T.pipFill.target.updateMatrixWorld();
+  } else {
+    _v2.y = 0; _v2.normalize();
+    pipCam.position.copy(_v).addScaledVector(_v2, 0.62).add(_v3.set(0, 0.03, 0));
+    pipCam.lookAt(_v.x, _v.y - 0.005, _v.z);
+  }
+  pipCam.aspect = r.width / r.height; pipCam.fov = c.real ? 24 : 30; pipCam.updateProjectionMatrix();
   pipCam.layers.set(2);
   renderer.setViewport(r.left, H - r.bottom, r.width, r.height);
   renderer.setScissor(r.left, H - r.bottom, r.width, r.height);
