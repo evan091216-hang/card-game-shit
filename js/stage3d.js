@@ -985,7 +985,7 @@ function clearChars() {
   ST.chars.clear();
   if (ST.mine) { disposeChar(ST.mine); ST.mine = null; }
   if (ST.dealer) { disposeChar(ST.dealer); ST.dealer = null; }
-  Real.resetModels();
+  Real.resetModels(CL.playerChar && CL.state && CL.state.player ? CL.playerChar() : null);
 }
 function disposeChar(c) { if (c.root.parent) c.root.parent.remove(c.root); }
 
@@ -1105,7 +1105,7 @@ function updateLabels() {
   ST.labels.forEach((el, uid) => {
     const c = ST.chars.get(uid) || (ST.dealer && ST.dealer.actor && ST.dealer.actor.uid === uid ? ST.dealer : null);
     if (!c || !el.isConnected) return;
-    c.worldHead(_v); _v.y -= c.opts.standing ? 0.5 : 0.36; _v.project(camera);
+    c.worldHead(_v); _v.y -= c.opts.standing ? (c.real ? 0.58 : 0.5) : (c.real ? 0.47 : 0.36); _v.project(camera); // 실사는 얼굴이 커서 이름표를 가슴 아래로
     const x = (_v.x * 0.5 + 0.5) * W, y = (-_v.y * 0.5 + 0.5) * H;
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, 0)`;
   });
@@ -1151,6 +1151,67 @@ function renderPip(c, el, mirror) {
   renderer.setScissorTest(false);
 }
 
+// ================= 실사 초상 (로비·랭킹·통계의 2D 얼굴 자리에 쓰는 얼굴 사진) =================
+// 실사 모델을 따로 만든 작은 장면에서 한 장 찍어 그림(data URL)으로 저장한다. 한 프레임에 한 장씩.
+// 내 얼굴은 모델을 받아서라도 찍고, 다른 사람은 이미 받아 둔 모델일 때만 찍는다(데이터 아끼기).
+const PORT = { cache: new Map(), queue: [], queued: new Set(), scene: null, cam: null, W: 192, H: 216, cv: null };
+function portSetup() {
+  const sc = PORT.scene = new THREE.Scene(); sc.background = new THREE.Color('#15100d');
+  sc.add(new THREE.HemisphereLight('#ffe9d2', '#1a0f0c', 0.55));
+  const key = new THREE.DirectionalLight('#ffe0c0', 1.5); key.position.set(-0.6, 0.9, 1.2); sc.add(key);
+  const rim = new THREE.DirectionalLight('#9fc6c0', 0.9); rim.position.set(0.8, 0.6, -1); sc.add(rim);
+  const fill = new THREE.DirectionalLight('#c8d2ff', 0.3); fill.position.set(1, 0.2, 1); sc.add(fill);
+  PORT.cam = new THREE.PerspectiveCamera(20, PORT.W / PORT.H, 0.05, 5);
+  PORT.cv = document.createElement('canvas'); PORT.cv.width = PORT.W; PORT.cv.height = PORT.H;
+}
+function portKey(ch, expr) { return (ch.uid || ch.no || '') + '|' + (ch.id || 0) + '|' + (ch.hair || '') + '|' + expr; }
+function portrait(ch, expr) {
+  if (!REAL_ON || !ch) return null;
+  expr = expr || 'poker';
+  const key = portKey(ch, expr);
+  if (PORT.cache.has(key)) return { key, url: PORT.cache.get(key) };
+  const model = Real.baseModel(ch);
+  // 다른 사람은 미리 찍어 둔 사진(assets/chars/portraits)을 쓴다: 모델 16개를 받지 않아도 된다
+  if (ch.no !== 'ME') return { key, url: 'assets/chars/portraits/' + model + '.jpg' };
+  // 내 얼굴은 내 머리색·옷으로 직접 찍는다 (찍는 동안은 미리 찍은 사진)
+  if (!PORT.queued.has(key)) { PORT.queued.add(key); PORT.queue.push({ key, ch, expr, model }); }
+  return { key, url: null, pre: 'assets/chars/portraits/' + model + '.jpg' };
+}
+function portraitJob() {
+  const job = PORT.queue[0];
+  const src = Real.ready(job.model);
+  if (!src) {
+    if (!job.loading) { job.loading = true; Real.load(job.model).then(() => {}, () => { PORT.queue.shift(); }); }
+    PORT.queue.push(PORT.queue.shift()); return; // 받는 동안 다른 일부터
+  }
+  PORT.queue.shift();
+  if (!PORT.scene) portSetup();
+  const c = new Real.RealCharacter(src, job.ch, { standing: true }, REAL_K);
+  c.setFan(0); c.setBase('standing');
+  const F = window.CardLoungeFaces, p = Object.assign({}, (F.EXPRESSIONS[job.expr] || F.EXPRESSIONS.poker).p);
+  c.lookAt.set(0, 1.6, 3);
+  PORT.scene.add(c.root);
+  const t0 = performance.now();
+  for (let i = 0; i < 40; i++) c.update(0.05, t0 + i * 50, p);
+  c.root.updateMatrixWorld(true);
+  c.worldHead(_v); _v.y -= 0.035;
+  PORT.cam.position.set(_v.x, _v.y + 0.02, _v.z + 0.95); PORT.cam.lookAt(_v);
+  if (job.W && (PORT.cv.width !== job.W)) { PORT.cv.width = job.W; PORT.cv.height = job.H; }
+  const PW = PORT.cv.width, PH = PORT.cv.height;
+  const dpr = renderer.getPixelRatio(), w = PW / dpr, h = PH / dpr;
+  renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.setScissorTest(true);
+  renderer.render(PORT.scene, PORT.cam);
+  renderer.setScissorTest(false);
+  const g = PORT.cv.getContext('2d'), cvH = renderer.domElement.height;
+  g.drawImage(renderer.domElement, 0, cvH - PH, PW, PH, 0, 0, PW, PH);
+  const url = PORT.cv.toDataURL('image/jpeg', 0.86);
+  PORT.scene.remove(c.root);
+  c.root.traverse(o => { if (o.isMesh && o.material && o.material.dispose && o.material !== c.fan.material) o.material.dispose(); });
+  if (job.cb) { job.cb(url); return; }
+  PORT.cache.set(job.key, url);
+  document.querySelectorAll('[data-pk]').forEach(el => { if (el.dataset.pk === job.key) el.innerHTML = `<img class="pface" src="${url}" alt="">`; });
+}
+
 // ================= 매 프레임 =================
 let last = 0, running = false, wantPipFocus = null, wantPipMe = null;
 function frame(t) {
@@ -1193,6 +1254,7 @@ function frame(t) {
   // 그림자 지도는 두 프레임에 한 번만 다시 그린다(움직임이 느려 차이가 안 보인다)
   ST.frameNo = (ST.frameNo || 0) + 1;
   renderer.shadowMap.needsUpdate = (ST.frameNo & 1) === 0 || ST.tweens.length > 0;
+  if (PORT.queue.length) portraitJob();
   gpuBegin();
   renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
   if (composer && quality !== 'low') composer.render(dt); else renderer.render(scene, camera);
@@ -1293,7 +1355,9 @@ function spawnLobbyNPCs() {
 const stage = {
   active: false, THREE,
   perf() { return { quality, frame: stats(perf.frames), gpu: perf.gpuSupported ? stats(perf.gpu) : '미측정(GPU 타이머 확장 없음)', drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs ? renderer.info.programs.length : null }; },
-  setQuality,
+  setQuality, portrait,
+  // 개발용: 모델 하나의 초상을 큰 크기로 찍는다 (tools에서 사진 파일을 만들 때)
+  _portraitOf(model, ch, W, H) { return new Promise(res => { if (!PORT.scene) portSetup(); PORT.queue.push({ key: 'gen|' + model, ch, expr: 'poker', model, cb: res, W, H }); }); },
   // 로비: 라운지를 천천히 돌아보는 카메라, 메인 테이블에는 손님 몇 명
   lobby() {
     ST.mode = 'lobby'; resetTable(); clearChars(); ST.labels.clear(); ST.focus = null;

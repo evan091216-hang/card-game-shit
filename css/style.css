@@ -378,3 +378,9 @@ input, select, textarea { background: #0d0a09; border: 1px solid var(--brass-lo)
 .stam i { background: linear-gradient(90deg, #2c6e68, var(--teal), #7cc4bc); }
 #toast { background: var(--leather) padding-box, var(--brass-edge) border-box; border: 1px solid transparent; color: var(--cream); }
 .boot-error { background: var(--leather); }
+
+/* 실사 얼굴 사진 (3D 켜짐) */
+.pface { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.pwrap { display: block; width: 100%; height: 100%; }
+.me-face .pface, .rk-face .pface { aspect-ratio: 1; }
+.stat-face .pface { aspect-ratio: 192 / 216; }

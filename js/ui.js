@@ -42,7 +42,14 @@
       if (opts && opts.onMount) opts.onMount(back);
     });
   }
-  function faceHTML(ch, expr) { return (CL.sheets && CL.sheets.staticHTML(ch, expr || 'poker')) || F.renderFace(ch, expr || 'poker'); }
+  function faceHTML(ch, expr) {
+    const flat = (CL.sheets && CL.sheets.staticHTML(ch, expr || 'poker')) || F.renderFace(ch, expr || 'poker');
+    // 3D가 켜져 있으면 실사 얼굴 사진으로 (찍히기 전까지는 그림 얼굴을 두고, 다 찍히면 바꿔 끼운다)
+    const P = CL.stage && CL.stage.active && CL.stage.portrait && CL.stage.portrait(ch, expr || 'poker');
+    if (!P) return flat;
+    if (P.url) return `<img class="pface" src="${P.url}" alt="">`;
+    return `<span class="pwrap" data-pk="${P.key.replace(/"/g, '')}">${P.pre ? `<img class="pface" src="${P.pre}" alt="">` : flat}</span>`;
+  }
   function stamBar(now, max) {
     const r = now / max;
     return `<div class="stam big"><i style="width:${Math.round(r * 100)}%;background:${r > 0.5 ? '#5fd38d' : r > 0.25 ? '#f0c24a' : '#e5533d'}"></i></div>`;

@@ -21,7 +21,9 @@ const MODELS = {
 // 한 테이블에서 같은 얼굴이 두 번 나오지 않게: 캐릭터마다 정한 모델을 기억하고, 같은 무리에서 안 쓴 얼굴부터 준다
 const assigned = new Map();
 const keyOf = ch => (ch.uid || '') + '|' + (ch.id || 0) + '|' + (ch.name || '');
-export function resetModels() { assigned.clear(); }
+// 내 얼굴은 늘 같은 모델(로비 사진과 테이블이 같은 사람)이 되도록 먼저 자리를 잡아 둔다
+export function baseModel(ch) { const g = MODELS[ch.gender] || MODELS.남성, list = g[ch.race] || g.백인; return list[(ch.id || 0) % list.length]; }
+export function resetModels(me) { assigned.clear(); if (me) assigned.set(keyOf(me), baseModel(me)); }
 export function modelFor(ch) {
   const k = keyOf(ch);
   if (assigned.has(k)) return assigned.get(k);
@@ -186,6 +188,7 @@ export class RealCharacter {
       if (/hair|short|long|bob|braid|ponytail|afro/.test(n) && !/eyebrow|eyelash/.test(n)) {
         if (ch.hair === '대머리' && ch.gender !== '여성') o.visible = false; // 실사 여성 민머리는 어색해서 머리는 남긴다
         else if (ch.hair === '대머리') { /* 머리 그대로 */ } else if (HAIR_TINT[ch.hair]) o.material.color.set(HAIR_TINT[ch.hair]);
+        else if (texAvg(o.material.map) > 0.3) o.material.color.set('#6a4a36'); // 물들이기용 흰 머리 그림은 기본 갈색으로
       }
       if (/suit|casual|elegant|work|sport/.test(n)) {
         // Blender의 색 섞기 노드는 glTF로 안 넘어온다: 여기서 라운지 팔레트 색을 입힌다.
