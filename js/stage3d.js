@@ -1007,9 +1007,12 @@ function fitGameCamera() {
   ST.chars.forEach(c => heads.push(new V3(c.root.position.x, 1.2, c.root.position.z)));
   if (ST.dealer) heads.push(new V3(ST.dealer.root.position.x, 1.55, ST.dealer.root.position.z));
   if (ST.game === 'blackjack') { ST.camPosT.set(0, 2.05, 2.75); ST.camTgtT.set(0, 1.12, -0.35); return; }
-  // 관찰 창(오른쪽 위)과 겹치지 않게: 머리 꼭대기가 관찰 창 아래로 오도록
-  const fr = rectOf(document.querySelector('.focus'));
-  const yMax = fr ? Math.min(0.9, 1 - 2 * (fr.bottom + 30) / H) : 0.9;
+  // 관찰 창(오른쪽 위)과 겹치지 않게: 관찰 창 아래쪽에 있는 머리만 창 아래로, 나머지는 윗줄(메뉴) 아래로
+  const fr = rectOf(document.querySelector('.focus')), tb = rectOf(document.querySelector('.tbar'));
+  const yTop = Math.min(0.92, 1 - 2 * ((tb ? tb.bottom : 44) + 6) / H);
+  const yFocus = fr ? 1 - 2 * (fr.bottom + 14) / H : yTop;
+  const fx0 = fr ? 2 * (fr.left - 16) / W - 1 : 9;
+  const xR = 0.93 - 2 * ST.sideFrac;
   const tgt = new V3(0, 0.98, -0.55);
   const camY = d => 1.22 + d * 0.24;
   let best = 4.5;
@@ -1019,7 +1022,7 @@ function fitGameCamera() {
     for (const h of heads) {
       for (const dx of [-0.24, 0.24]) {
         _v.set(h.x + dx * Math.cos(Math.atan2(h.x, -h.z)), h.y + 0.1, h.z); _v.project(camera);
-        if (_v.x < -0.9 || _v.x > 0.9 - 2 * ST.sideFrac || _v.y > yMax) { ok = false; break; }
+        if (_v.x < -0.93 || _v.x > xR || _v.y > (_v.x > fx0 ? yFocus : yTop)) { ok = false; break; }
       }
       if (!ok) break;
     }
@@ -1055,7 +1058,7 @@ function flyCard(from, to, card, o) {
       const e = easeOut(t);
       m.position.lerpVectors(p0, p1, e); m.position.y += Math.sin(Math.PI * t) * arc;
       m.rotation.set(0, lerp(yaw0, yaw1, e), lerp(flip0, flip1, ease(t)) + (o.spin ? Math.sin(Math.PI * t) * 0.3 : 0));
-      m.scale.setScalar(lerp(o.s0 || 0.8, o.s1 || 1, e));
+      m.scale.setScalar(lerp(o.s0 || 0.8, o.s1 || (o.keep ? 1.15 : 1), e));
     }, () => {
       m.userData.busy = false;
       if (o.keep) { m.userData.layer = o.keep; if (o.keep === 'pile') { ST.pile.push(m); if (ST.pile.length > 9) { const old = ST.pile.shift(); old.visible = false; old.userData.layer = null; } } else ST.tableCards.push(m); }

@@ -157,18 +157,18 @@ table.rec { width: 100%; border-collapse: collapse; font-size: 14px; margin-top:
 .me-seat .seat .face { width: 52px; height: 58px; }
 .emojis { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 3px; }
 .emo { min-height: 44px; font-size: 22px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; padding: 0; }
-.hand { --cw: 56px; display: flex; justify-content: flex-start; padding: 14px 4px 4px; overflow-x: auto; min-height: 98px; }
+.hand { --cw: 62px; display: flex; justify-content: flex-start; padding: 14px 4px 4px; overflow-x: auto; min-height: 98px; }
 .hcard { border: 0; padding: 0; background: none; margin-left: -16px; flex: none; cursor: pointer; transition: transform .12s; }
 .hcard:first-child { margin-left: auto !important; }
 .hcard:last-child { margin-right: auto; }
-.hcard svg.card { width: 56px; height: auto; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+.hcard svg.card { width: var(--cw, 62px); height: auto; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
 .hcard.ok svg.card { outline: 2px solid var(--gold); border-radius: 6px; }
 .hcard.ok:hover, .hcard.ok:focus-visible { transform: translateY(-8px); }
 .hcard.no { opacity: .55; cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 52px; padding: 4px 0 8px; }
 .actions .btn { flex: 1 1 80px; max-width: 200px; }
-svg.card { width: 56px; height: auto; display: inline-block; }
-svg.card.big { width: 74px; }
+svg.card { width: 60px; height: auto; display: inline-block; }
+svg.card.big { width: 80px; }
 
 /* 원카드 가운데 */
 .oc-center { display: flex; align-items: center; gap: 18px; }
@@ -209,8 +209,8 @@ svg.card.big { width: 74px; }
 .hd-center { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
 .hd-street { font-size: 12px; color: var(--muted); letter-spacing: .05em; }
 .hd-board { display: flex; gap: 4px; justify-content: center; }
-.hd-board svg.card { width: 52px; }
-.hd-slot { width: 52px; height: 73px; border: 1px dashed rgba(212,175,55,.35); border-radius: 6px; display: inline-block; }
+.hd-board svg.card { width: 56px; }
+.hd-slot { width: 56px; height: 78px; border: 1px dashed rgba(212,175,55,.35); border-radius: 6px; display: inline-block; }
 .hd-pot { font-size: 14px; } .hd-pot b { color: var(--gold); }
 .hd-show { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 .hd-row { display: grid; grid-template-columns: 5.5em auto minmax(0,1fr); gap: 6px; align-items: center; font-size: 12px; background: rgba(0,0,0,.25); border-radius: 10px; padding: 3px 8px; }
@@ -219,7 +219,7 @@ svg.card.big { width: 74px; }
 .hd-row .cs svg.card { width: 30px; margin-right: 2px; }
 .hd-row .hn { text-align: right; } .hd-row .hn b { color: var(--gold); }
 .hd-hole { display: flex; align-items: center; gap: 6px; margin: 0 auto; }
-.hd-hole svg.card.big { width: 70px; }
+.hd-hole svg.card.big { width: 76px; }
 .hd-name { margin-left: 8px; font-size: 13px; color: var(--gold); font-weight: 700; }
 .hd-btn { display: inline-block; width: 15px; height: 15px; line-height: 15px; border-radius: 50%; background: #f3ead3; color: #1d1606; font-size: 10px; font-weight: 800; text-align: center; }
 .hd-bet { color: #ffd27a; font-weight: 700; }
@@ -427,13 +427,12 @@ input, select, textarea { background: #0d0a09; border: 1px solid var(--brass-lo)
   .table-screen.three .focus { right: 12px; top: 8px; }
   .table-screen.three .focus-face { width: 150px; height: 168px; }
   /* 카드 크게 */
-  .table-screen svg.card { width: 74px; }
-  .table-screen svg.card.big { width: 92px; }
-  .table-screen .hcard svg.card { width: 80px; }
-  .table-screen .hand { --cw: 80px; }
-  .table-screen .hd-board svg.card { width: 70px; }
-  .table-screen .hd-slot { width: 70px; height: 98px; }
-  .table-screen .hd-hole svg.card.big { width: 104px; }
+  .table-screen svg.card { width: 80px; }
+  .table-screen svg.card.big { width: 100px; }
+  .table-screen .hand { --cw: 88px; }
+  .table-screen .hd-board svg.card { width: 76px; }
+  .table-screen .hd-slot { width: 76px; height: 106px; }
+  .table-screen .hd-hole svg.card.big { width: 116px; }
   .table-screen .hd-row .cs svg.card { width: 40px; }
   .table-screen .hd-show { max-width: none; }
   .table-screen .hl-meld svg.card.mini { width: 48px; margin-left: -18px; }
