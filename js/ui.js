@@ -60,9 +60,19 @@
     const av = { race: '황인', glasses: '미착용', gender: '남성', hair: '검정', style: 0, face: 0, outfitType: 2, colorIdx: 5, accentIdx: 1 };
     const opt = (id, label, arr, val) => `<label class="field"><span>${label}</span><select id="${id}">${arr.map((v, i) => `<option value="${typeof v === 'string' ? v : i}"${(typeof v === 'string' ? v : i) == val ? ' selected' : ''}>${typeof v === 'string' ? v : v[0]}</option>`).join('')}</select></label>`;
     if (stage()) stage().lobby();
+    const O = CL.online, online = !!(O && O.ok);
+    let mode = online ? 'signup' : 'guest';
     app().innerHTML = `<section class="title-screen">
       <h1>카드 라운지</h1>
       <p class="sub">원카드 · 블랙잭 · 홀덤 · 훌라. 상대의 표정을 읽는 카드 심리전.</p>
+      ${online ? `<div class="acct">
+        <div class="seg" id="acMode"><button data-m="signup" aria-pressed="true">회원가입</button><button data-m="login" aria-pressed="false">로그인</button><button data-m="guest" aria-pressed="false">계정 없이</button></div>
+        <div id="acFields">
+          <label class="field"><span>아이디</span><input id="acId" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="영문 소문자·숫자 3~16자"></label>
+          <label class="field"><span>비밀번호</span><input id="acPw" type="password" autocomplete="new-password" placeholder="6자 이상"></label>
+        </div>
+        <p class="fine" id="acMsg">계정을 만들면 기록이 서버에 저장돼서 다른 기기에서도 이어 할 수 있어요.</p>
+      </div>` : (O && O.enabled && O.err ? `<p class="fine">온라인 계정을 쓸 수 없어요(${U.esc(O.err)}). 이 기기에만 저장돼요.</p>` : '')}
       <div class="avatar-pick">
         <div class="avatar-preview" id="avPrev"></div>
         <div class="avatar-fields">
@@ -76,7 +86,7 @@
           ${opt('avColor', '착장 색', F.OUTFIT_COLORS, av.colorIdx)}
         </div>
       </div>
-      <button class="btn primary big" id="startBtn">시작하기 (시드머니 ${U.fmt(CL.SEED_MONEY)}코인)</button>
+      <button class="btn primary big" id="startBtn">${online ? '회원가입하고 시작' : `시작하기 (시드머니 ${U.fmt(CL.SEED_MONEY)}코인)`}</button>
       <p class="fine">게임 안의 코인은 가상 화폐예요. 현금으로 충전하거나 바꿀 수 없어요.</p>
     </section>`;
     const styleSel = $('#avStyle');
@@ -91,10 +101,33 @@
     ['#avGender', '#avHair'].forEach(s => $(s).addEventListener('change', () => { refreshStyles(); draw(); }));
     ['#avRace', '#avGlasses', '#avOutfit', '#avColor', '#avStyle'].forEach(s => $(s).addEventListener('change', draw));
     refreshStyles(); draw();
+    const setMode = m => {
+      mode = m;
+      app().querySelectorAll('#acMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+      $('#acFields').hidden = m === 'guest';
+      app().querySelector('.avatar-pick').hidden = m === 'login';
+      $('#acPw').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+      $('#acMsg').textContent = m === 'signup' ? '계정을 만들면 기록이 서버에 저장돼서 다른 기기에서도 이어 할 수 있어요.'
+        : m === 'login' ? '가입한 아이디로 들어가면 서버에 저장된 기록을 불러와요.' : '계정 없이 하면 기록이 이 기기에만 저장돼요. 나중에 설정에서 가입할 수 있어요.';
+      $('#startBtn').textContent = m === 'signup' ? '회원가입하고 시작' : m === 'login' ? '로그인' : `시작하기 (시드머니 ${U.fmt(CL.SEED_MONEY)}코인)`;
+    };
+    if (online) $('#acMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
     $('#startBtn').onclick = async () => {
       CL.sound.unlock();
-      const nick = ($('#nick').value || '').trim() || '플레이어';
+      const btn = $('#startBtn');
+      if (mode === 'login') {
+        btn.disabled = true;
+        try { await O.signIn($('#acId').value, $('#acPw').value); toast(`${O.id}님, 다시 오신 걸 환영해요`); lobby(); }
+        catch (e) { $('#acMsg').textContent = e.message; btn.disabled = false; }
+        return;
+      }
+      const nick = ($('#nick').value || '').trim() || (mode === 'signup' && $('#acId').value.trim()) || '플레이어';
       CL.state.player = CL.newPlayer(nick, read());
+      if (mode === 'signup') {
+        btn.disabled = true;
+        try { await O.signUp($('#acId').value, $('#acPw').value); }
+        catch (e) { CL.state.player = null; $('#acMsg').textContent = e.message; btn.disabled = false; return; }
+      }
       CL.save();
       await tutorial();
       lobby();
@@ -138,13 +171,14 @@
       <div class="game-list">
         ${GAME_LIST.map(g => `<button class="game-card${g.soon ? ' soon' : ''}" data-g="${g.key}">
           <span class="g-name">${g.name}</span><span class="g-desc">${g.desc}</span>${g.soon ? '<span class="g-soon">다음 단계에서 열려요</span>' : ''}</button>`).join('')}
-        <button class="game-card slot" data-g="slot"><span class="g-name">슬롯머신</span><span class="g-desc">${CL.needRelief() ? (CL.canRelief() ? '오늘의 무료 구제 스핀 5번' : '오늘 구제는 이미 받았어요') : '1회 500~2,000코인'}</span></button>
+        <button class="game-card slot" data-g="slot"><span class="g-name">슬롯머신</span><span class="g-desc" id="slotDesc">${slotDesc()}</span></button>
       </div>
       <nav class="lobby-nav">
         <button class="btn" data-nav="ranking">랭킹</button>
         <button class="btn" data-nav="stats">능력치</button>
         <button class="btn" data-nav="manual">설명서</button>
         <button class="btn" data-nav="settings">설정</button>
+        ${CL.online && CL.online.admin ? '<button class="btn admin-btn" data-nav="admin">관리자</button>' : ''}
       </nav>
     </section>`;
     const notice = $('#lobbyNotice');
@@ -167,8 +201,80 @@
     app().querySelector('.lobby-nav').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       CL.sound.unlock(); CL.sound.click();
-      ({ ranking, stats, manual: () => manual(), settings })[b.dataset.nav]();
+      ({ ranking, stats, manual: () => manual(), settings, admin })[b.dataset.nav]();
     });
+    // 관리자 선물·슬롯 이벤트가 들어오면 로비 숫자만 고친다
+    if (CL.online) CL.online.onChange = () => {
+      const l = document.querySelector('.lobby'); if (!l) return;
+      const c = l.querySelector('.me-coins b'); if (c) c.textContent = U.fmt(CL.coins());
+      const d = l.querySelector('#slotDesc'); if (d) d.innerHTML = slotDesc();
+    };
+  }
+  function slotDesc() {
+    const p = CL.state.player, O = CL.online, bits = [];
+    if (p.freeSpins > 0) bits.push(`<b class="gift">선물 무료 스핀 ${p.freeSpins}회</b>`);
+    if (O && O.slotMult && O.slotMult() > 1) bits.push(`<b class="gift">이벤트: 당첨금 ${O.slotMult()}배</b>`);
+    bits.push(CL.needRelief() ? (CL.canRelief() ? '오늘의 무료 구제 스핀 5번' : '오늘 구제는 이미 받았어요') : '1회 500~2,000코인');
+    return bits.join(' · ');
+  }
+
+  // ---------- 관리자 ----------
+  async function admin() {
+    const O = CL.online;
+    if (!O || !O.admin) return lobby();
+    app().innerHTML = `<section class="page admin">
+      <header class="bar"><button class="btn" id="back">로비</button><h2>관리자</h2><span class="fine">${U.esc(O.id)}</span></header>
+      <h3>선물 보내기 (코인 · 슬롯 무료 스핀)</h3>
+      <label class="field"><span>받는 사람</span><select id="adTo"><option value="all">모든 회원</option></select></label>
+      <label class="field"><span>코인</span><input id="adCoins" type="number" inputmode="numeric" min="0" step="1000" value="10000"></label>
+      <label class="field"><span>무료 스핀</span><input id="adSpins" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
+      <label class="field"><span>메모</span><input id="adNote" maxlength="60" placeholder="예: 오픈 기념 선물"></label>
+      <button class="btn primary wide" id="adSend">보내기</button>
+      <p class="fine">무료 스핀 1회는 ${U.fmt(O.FREE_SPIN_BET)}코인을 건 것으로 계산돼요. 받는 사람이 접속하면 바로 들어가요. '모든 회원'은 지금 가입해 있는 회원에게만 가요.</p>
+      <h3>슬롯 이벤트 (당첨금 배수)</h3>
+      <p id="evNow" class="fine"></p>
+      <div class="row2">
+        <label class="field"><span>배수</span><select id="evMult"><option>2</option><option>3</option><option>5</option></select></label>
+        <label class="field"><span>기간</span><select id="evHours"><option value="1">1시간</option><option value="3">3시간</option><option value="6">6시간</option><option value="12">12시간</option><option value="24" selected>24시간</option><option value="72">3일</option></select></label>
+      </div>
+      <label class="field"><span>메모</span><input id="evNote" maxlength="40" placeholder="예: 주말 이벤트"></label>
+      <div class="row2"><button class="btn primary" id="evStart">이벤트 시작</button><button class="btn" id="evEnd">지금 끝내기</button></div>
+      <h3>회원 <small id="uCount"></small></h3>
+      <ol class="user-list" id="uList"><li class="fine">불러오는 중…</li></ol>
+      <h3>최근 선물</h3>
+      <ol class="user-list" id="gList"><li class="fine">불러오는 중…</li></ol>
+    </section>`;
+    $('#back').onclick = lobby;
+    const evShow = () => {
+      const m = O.slotMult();
+      $('#evNow').textContent = m > 1 ? `진행 중: 당첨금 ${m}배 · ${new Date(O.event.until).toLocaleString('ko-KR')}까지${O.event.note ? ` · ${O.event.note}` : ''}` : '진행 중인 이벤트가 없어요.';
+    };
+    evShow();
+    const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { toast(e.message); } btn.disabled = false; };
+    let users = [];
+    const loadLists = async () => {
+      try {
+        users = await O.adminUsers();
+        $('#uCount').textContent = `${users.length}명`;
+        $('#adTo').innerHTML = '<option value="all">모든 회원</option>' + users.map(u => `<option value="${u.uid}">${U.esc(u.nick)} (${U.esc(u.id)}) · ${U.fmt(u.coins)}</option>`).join('');
+        $('#uList').innerHTML = users.map(u => `<li><button class="ulink" data-uid="${u.uid}"><b>${U.esc(u.nick)}</b> <small>${U.esc(u.id)}</small></button><span>${U.fmt(u.coins)}</span><small>${u.updatedAt ? new Date(u.updatedAt).toLocaleDateString('ko-KR') : ''}</small></li>`).join('') || '<li class="fine">아직 회원이 없어요</li>';
+        const gs = await O.recentGrants();
+        const name = to => to === 'all' ? '모든 회원' : ((users.find(u => u.uid === to) || {}).nick || '회원');
+        $('#gList').innerHTML = gs.map(g => `<li><span>${U.esc(name(g.to))}</span><span>${g.coins ? U.fmt(g.coins) + '코인' : ''}${g.coins && g.spins ? ' + ' : ''}${g.spins ? '스핀 ' + g.spins + '회' : ''}</span><small>${new Date(g.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${g.note ? ' · ' + U.esc(g.note) : ''}</small></li>`).join('') || '<li class="fine">보낸 선물이 없어요</li>';
+      } catch (e) { $('#uList').innerHTML = `<li class="fine">${U.esc(e.message)}</li>`; }
+    };
+    $('#uList').addEventListener('click', e => { const b = e.target.closest('.ulink'); if (b) { $('#adTo').value = b.dataset.uid; $('#adTo').scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+    $('#adSend').onclick = () => busy($('#adSend'), async () => {
+      const to = $('#adTo').value, who = to === 'all' ? '모든 회원' : $('#adTo').selectedOptions[0].textContent;
+      const coins = +$('#adCoins').value || 0, spins = +$('#adSpins').value || 0;
+      const ok = await modal(`<h2>선물을 보낼까요?</h2><p>${U.esc(who)}에게 ${coins ? U.fmt(coins) + '코인' : ''}${coins && spins ? ' + ' : ''}${spins ? '무료 스핀 ' + spins + '회' : ''}</p>`, [{ label: '취소', value: false }, { label: '보내기', value: true, primary: true }]);
+      if (!ok) return;
+      await O.grant({ to, coins, spins, note: $('#adNote').value });
+      toast('보냈어요'); loadLists();
+    });
+    $('#evStart').onclick = () => busy($('#evStart'), async () => { await O.setEvent($('#evMult').value, $('#evHours').value, $('#evNote').value); toast('이벤트를 시작했어요'); setTimeout(evShow, 600); });
+    $('#evEnd').onclick = () => busy($('#evEnd'), async () => { await O.endEvent(); toast('이벤트를 끝냈어요'); setTimeout(evShow, 600); });
+    loadLists();
   }
 
   // ---------- 게임 설정 ----------
@@ -231,6 +337,20 @@
     </section>`;
     $('#back').onclick = lobby;
     $('#more').onclick = () => { app().querySelector('.rank-list').innerHTML = list.map(row).join(''); $('#more').remove(); };
+    // 실제 플레이어 순위 (로그인했을 때)
+    const O = CL.online;
+    if (O && O.user) {
+      app().querySelector('.page .fine').insertAdjacentHTML('afterend', '<h3>실제 플레이어</h3><ol class="rank-list" id="realRank"><li class="fine">불러오는 중…</li></ol><h3>AI 포함 전체</h3>');
+      O.topPlayers().then(ps => {
+        const el = $('#realRank'); if (!el) return;
+        el.innerHTML = ps.map((x, i) => {
+          let av = {}; try { av = JSON.parse(x.avatar || '{}'); } catch (e) { av = {}; }
+          const ch = F.makeCharacter(Object.assign({ no: 'U' + i, id: 7 + i }, av));
+          const me = x.uid === O.user.uid;
+          return `<li class="rk${me ? ' me' : ''}"><span class="rk-n">${i + 1}</span><span class="rk-face">${faceHTML(me ? CL.playerChar() : ch)}</span><span class="rk-name">${U.esc(x.nick)}<small>${me ? '나' : '플레이어'}</small></span><span class="rk-c">${U.fmt(x.coins)}</span></li>`;
+        }).join('') || '<li class="fine">아직 없어요</li>';
+      }).catch(e => { const el = $('#realRank'); if (el) el.innerHTML = `<li class="fine">${U.esc(e.message)}</li>`; });
+    }
   }
 
   // ---------- 내 능력치 ----------
@@ -321,6 +441,7 @@
       <label class="switch"><input type="checkbox" id="sBgm" ${s.bgm ? 'checked' : ''}> 배경음악</label>
       <label class="switch"><input type="checkbox" id="sVibe" ${s.vibe ? 'checked' : ''}> 진동</label>
       <label class="field"><span>진행 속도</span><select id="sSpeed"><option value="1.5">느리게</option><option value="1">보통</option><option value="0.6">빠르게</option></select></label>
+      ${acctHTML()}
       <h3>세이브 코드</h3>
       <p class="fine">진행 상황은 이 브라우저에만 저장돼요. 다른 기기에서 이어 하려면 코드를 복사해 두었다가 붙여 넣으세요.</p>
       <button class="btn wide" id="copyCode">세이브 코드 복사</button>
@@ -331,6 +452,7 @@
     </section>`;
     $('#sSpeed').value = String(s.speed);
     $('#back').onclick = lobby;
+    bindAcct();
     $('#sSound').onchange = e => { s.sound = e.target.checked; CL.save(); };
     $('#sVoice').onchange = e => { s.voice = e.target.checked; CL.save(); };
     $('#sBgm').onchange = e => { s.bgm = e.target.checked; CL.save(); CL.sound.bgm(s.bgm); };
@@ -349,6 +471,26 @@
       const ok = await modal('<h2>처음부터 다시 할까요?</h2><p>코인, 능력치, 전적, AI 코인까지 모두 초기화돼요.</p>', [{ label: '취소', value: false }, { label: '초기화', value: true, primary: true }]);
       if (ok) { CL.resetAll(); title(); }
     };
+  }
+
+  // 설정 화면의 계정 칸
+  function acctHTML() {
+    const O = CL.online;
+    if (!O || !O.enabled) return '';
+    if (!O.ok) return `<h3>계정</h3><p class="fine">온라인 계정을 쓸 수 없어요${O.err ? `(${U.esc(O.err)})` : ''}. 이 기기에만 저장돼요.</p>`;
+    if (O.user) return `<h3>계정</h3><p>아이디 <b>${U.esc(O.id)}</b>로 로그인 중이에요${O.admin ? ' (관리자)' : ''}. 기록이 서버에 저장돼요.</p><button class="btn wide" id="acOut">로그아웃</button>`;
+    return `<h3>계정</h3><p class="fine">지금 기록 그대로 회원가입하면 다른 기기에서도 이어 할 수 있어요. 로그인하면 그 계정의 서버 기록을 불러와요(이 기기 기록은 로그아웃하면 돌아와요).</p>
+      <label class="field"><span>아이디</span><input id="acId" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="영문 소문자·숫자 3~16자"></label>
+      <label class="field"><span>비밀번호</span><input id="acPw" type="password" autocomplete="current-password" placeholder="6자 이상"></label>
+      <div class="row2"><button class="btn primary" id="acUp">회원가입</button><button class="btn" id="acIn">로그인</button></div>
+      <p class="fine" id="acMsg"></p>`;
+  }
+  function bindAcct() {
+    const O = CL.online; if (!O || !O.ok) return;
+    const run = (btn, fn) => async () => { btn.disabled = true; try { await fn(); } catch (e) { const m = $('#acMsg'); if (m) m.textContent = e.message; else toast(e.message); btn.disabled = false; } };
+    if ($('#acOut')) $('#acOut').onclick = run($('#acOut'), async () => { await O.signOut(); toast('로그아웃했어요'); if (CL.state.player) lobby(); else title(); });
+    if ($('#acUp')) $('#acUp').onclick = run($('#acUp'), async () => { await O.signUp($('#acId').value, $('#acPw').value); toast('가입했어요. 이제 기록이 서버에 저장돼요'); settings(); });
+    if ($('#acIn')) $('#acIn').onclick = run($('#acIn'), async () => { await O.signIn($('#acId').value, $('#acPw').value); toast(`${O.id}님의 기록을 불러왔어요`); lobby(); });
   }
 
   // ---------- 결과 ----------
@@ -384,13 +526,18 @@
   }
 
   // ---------- 시작 ----------
-  function boot() {
+  async function boot() {
     CL.load();
+    // 온라인 계정: 로그인돼 있으면 서버 기록을 먼저 불러온다(설정이 없으면 바로 넘어간다)
+    if (CL.online && CL.online.enabled) {
+      app().innerHTML = '<section class="page center"><p class="fine">불러오는 중…</p></section>';
+      await CL.online.start();
+    }
     if (CL.state.player) CL.simOffline();
     document.addEventListener('pointerdown', () => CL.sound.unlock(), { once: true });
     if (!CL.state.player) title(); else lobby();
     setInterval(() => CL.save(), 15000);
   }
 
-  CL.ui = { bootError, manualHTML: k => MANUALS[k] ? `<h2>${MANUALS[k][0]}</h2>${MANUALS[k][1]}` : '', toast, modal, lobby, setup, title, ranking, stats, manual, settings, result, faceHTML, stamBar, boot, GAME_LIST };
+  CL.ui = { bootError, manualHTML: k => MANUALS[k] ? `<h2>${MANUALS[k][0]}</h2>${MANUALS[k][1]}` : '', toast, modal, lobby, setup, title, ranking, stats, manual, settings, admin, result, faceHTML, stamBar, boot, GAME_LIST };
 })();

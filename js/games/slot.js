@@ -29,17 +29,23 @@
   const NAME = { SEVEN: '7', BAR: 'BAR', BELL: '벨', LEMON: '레몬', CHERRY: '체리', BLANK: '빈칸' };
 
   function open() {
+    const O = CL.online, P = CL.state.player;
     const relief = CL.canRelief();
-    if (CL.needRelief() && !relief) { CL.ui.toast('오늘 구제는 이미 받았어요. 내일 다시 받을 수 있어요'); return; }
+    if (CL.needRelief() && !relief && !(P.freeSpins > 0)) { CL.ui.toast('오늘 구제는 이미 받았어요. 내일 다시 받을 수 있어요'); return; }
+    const FREE_BET = (O && O.FREE_SPIN_BET) || 1000;
+    const evMult = () => (O && O.slotMult ? O.slotMult() : 1);
+    const evText = () => { const m = evMult(); return m > 1 ? `<p class="ev-banner">슬롯 이벤트: 당첨금 ${m}배${O.event.note ? ` · ${U.esc(O.event.note)}` : ''} · ${new Date(O.event.until).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}까지</p>` : ''; };
     let bet = BETS[0], busy = false, spinsLeft = relief ? RELIEF_SPINS : 0, reliefTotal = 0;
     const app = document.getElementById('app');
     app.innerHTML = `<section class="slot-screen">
       <header class="bar"><button class="btn" id="back">로비</button><h2>슬롯머신</h2><span class="coins" id="sCoins"></span></header>
+      <div id="evBox">${evText()}</div>
       <p class="fine center">${relief ? `파산 구제 모드 · 무료 스핀 ${RELIEF_SPINS}번 (스핀마다 ${U.fmt(RELIEF_BET)}코인을 건 것으로 계산, 최소 ${U.fmt(RELIEF_MIN)}코인 보장)` : '일반 모드 · 평균 환수율 92%'}</p>
       <div class="machine"><div class="reels">${[0, 1, 2].map(i => `<div class="reel" id="r${i}">${symSVG('SEVEN')}</div>`).join('')}</div><div class="payline"></div></div>
       <p class="slot-msg" id="sMsg">${relief ? `남은 무료 스핀 ${RELIEF_SPINS}번` : '베팅을 고르고 레버를 당기세요'}</p>
       ${relief ? '' : `<div class="chips center" id="bets">${BETS.map(b => `<button class="chip" aria-pressed="${b === bet}" data-b="${b}">${U.fmt(b)}</button>`).join('')}</div>`}
       <button class="btn primary big wide" id="spin">${relief ? '무료 스핀' : '레버 당기기'}</button>
+      ${relief ? '' : `<button class="btn big wide gift-spin" id="free" ${P.freeSpins > 0 ? '' : 'hidden'}>선물 무료 스핀 · <span id="freeN">${P.freeSpins || 0}</span>회 남음</button>`}
       <details class="paytable"><summary>배당표</summary><table class="rec">
         ${Object.entries(PAY3).map(([k, v]) => `<tr><td>${NAME[k]} 세 개</td><td class="r">${v}배</td></tr>`).join('')}
         <tr><td>체리 두 개</td><td class="r">3배</td></tr><tr><td>체리 한 개</td><td class="r">1배(본전)</td></tr></table></details>
@@ -69,6 +75,23 @@
       });
     }
 
+    // 관리자가 선물한 무료 스핀: 1회 = FREE_BET(1,000)코인을 건 것으로 계산, 코인은 나가지 않는다
+    const freeBtn = $('#free');
+    if (freeBtn) freeBtn.onclick = async () => {
+      if (busy || !(P.freeSpins > 0)) return;
+      CL.sound.unlock();
+      P.freeSpins--; CL.save();
+      busy = true; freeBtn.disabled = true; $('#spin').disabled = true;
+      const res = spinOnce();
+      await animate(res);
+      const mult = payout(res), win = mult * FREE_BET * evMult();
+      if (win) CL.addCoins(win);
+      CL.record('slot', win > 0, win);
+      $('#sMsg').textContent = (mult ? `${mult}배${evMult() > 1 ? ` ×이벤트 ${evMult()}` : ''}! +${U.fmt(win)}코인` : '꽝') + ` · 남은 선물 스핀 ${P.freeSpins}회`;
+      if (mult >= 30) { CL.sound.big(); CL.sound.vibe([60, 40, 60]); } else if (mult >= 3) CL.sound.win();
+      $('#freeN').textContent = P.freeSpins; freeBtn.hidden = !(P.freeSpins > 0);
+      upd(); busy = false; freeBtn.disabled = false; $('#spin').disabled = false;
+    };
     $('#spin').onclick = async () => {
       if (busy) return;
       CL.sound.unlock();
@@ -84,7 +107,7 @@
       await animate(res);
       const mult = payout(res);
       const stake = relief ? RELIEF_BET : bet;
-      const win = mult * stake;
+      const win = mult * stake * evMult(); // 슬롯 이벤트 중이면 당첨금 배수
       if (relief) {
         spinsLeft--; reliefTotal += win;
         let msg = mult ? `${mult}배! +${U.fmt(win)}` : '꽝';
@@ -100,7 +123,7 @@
         $('#sMsg').textContent = msg;
       } else {
         if (win) CL.addCoins(win);
-        $('#sMsg').textContent = mult ? `${mult}배! +${U.fmt(win)}코인` : '꽝';
+        $('#sMsg').textContent = mult ? `${mult}배${evMult() > 1 ? ` ×이벤트 ${evMult()}` : ''}! +${U.fmt(win)}코인` : '꽝';
         CL.record('slot', win > bet, win - bet);
       }
       if (mult >= 30) { CL.sound.big(); CL.sound.vibe([60, 40, 60]); } else if (mult >= 3) CL.sound.win();
