@@ -25,21 +25,17 @@ KEEP = ['eyeBlinkLeft', 'eyeBlinkRight', 'eyeWideLeft', 'eyeWideRight', 'eyeSqui
         'mouthPressLeft', 'mouthPressRight', 'mouthStretchLeft', 'mouthStretchRight', 'mouthRollLower',
         'mouthShrugUpper', 'noseSneerLeft', 'noseSneerRight', 'cheekSquintLeft', 'cheekSquintRight', 'mouthLeft', 'mouthRight']
 
-
 def asset(kind, name, ext='.mhclo'):
     hits = glob.glob(os.path.join(D, kind, name, '*' + ext))
     if not hits:
         raise FileNotFoundError(kind + '/' + name)
     return hits[0]
 
-
 def first(kind, ext='.mhclo'):
     return sorted(glob.glob(os.path.join(D, kind, '*', '*' + ext)))[0]
 
-
 def clear():
     bpy.ops.wm.read_homefile(use_empty=True)
-
 
 def build(c):
     clear()
@@ -49,17 +45,18 @@ def build(c):
     base = HumanService.create_human(macro_detail_dict=macro, feet_on_ground=True, scale=0.1)
     base.name = c['name']
     HumanService.set_character_skin(asset('skins', c['skin'], '.mhmat'), base, skin_type='GAMEENGINE')
+    # 뼈대를 먼저 단다: 그 뒤에 붙인 눈·머리·옷은 MPFB가 가중치와 뼈대 모디파이어를 같이 걸어 준다
+    # (먼저 붙이면 스킨이 없어서, 게임에서 앉은 몸과 따로 선 자세로 남는다)
+    rig = HumanService.add_builtin_rig(base, 'game_engine')
     add = lambda path, kind, **kw: HumanService.add_mhclo_asset(path, base, asset_type=kind, subdiv_levels=0, material_type='MAKESKIN', **kw)
     add(asset('eyes', 'low-poly'), 'Eyes')
     add(asset('eyebrows', c.get('brows', 'eyebrow001')), 'Eyebrows')
     add(first('eyelashes'), 'Eyelashes')
     add(first('teeth'), 'Teeth')
-    add(first('tongue'), 'Tongue')
     if c.get('hair'):
         add(asset('hair', c['hair']), 'Hair')
     for cl in c.get('clothes', []):
         add(asset('clothes', cl), 'Clothes')
-    rig = HumanService.add_builtin_rig(base, 'game_engine')
     # 체형 타깃을 메시에 굳히고, 표정 채널만 새로 싣는다
     TargetService.bake_targets(base)
     FaceService.load_targets(base, load_microsoft_visemes=False, load_arkit_faceunits=True)
@@ -67,21 +64,19 @@ def build(c):
     for kb in list(keys):
         if kb.name != 'Basis' and TargetService.shapekey_name_to_expression_name(kb.name) not in KEEP and kb.name not in KEEP:
             base.shape_key_remove(kb)
-    # MPFB는 뼈대 바로 아래 자식만 훑는데 눈썹·속눈썹·머리·옷은 몸 아래에 달려 있다.
-    # 잠깐 몸을 뼈대에서 떼어(몸이 맨 위가 되게) 표정 모프를 옮긴 뒤 다시 붙인다.
-    rp, mw = base.parent, base.matrix_world.copy()
-    base.parent = None; base.matrix_world = mw
+    # 뼈대 아래 자식(눈썹·속눈썹·머리·옷)에도 표정 모프를 옮긴다
+
     FaceService.interpolate_targets(base)
-    base.parent = rp; base.matrix_world = mw
+
     from bl_ext.user_default.mpfb.services.clothesservice import ClothesService
     for ob in bpy.context.scene.objects:
         if ob.type == 'MESH' and ob != base:
             sk = ob.data.shape_keys
-            print('CHILD', ob.name, 'parent=', ob.parent and ob.parent.name, 'keys=', len(sk.key_blocks) if sk else 0, 'mhclo=', ClothesService.find_clothes_absolute_path(ob))
+            arm = [m.object and m.object.name for m in ob.modifiers if m.type == 'ARMATURE']
+            print('CHILD', ob.name, 'parent=', ob.parent and ob.parent.name, 'keys=', len(sk.key_blocks) if sk else 0, 'groups=', len(ob.vertex_groups), 'arm=', arm)
     print('BASEKEYS', [k.name for k in base.data.shape_keys.key_blocks][:6], len(base.data.shape_keys.key_blocks))
     ExportService.bake_modifiers_remove_helpers(base, bake_masks=True, bake_subdiv=False, remove_helpers=True, also_proxy=False)
     return base, rig
-
 
 def eye_color(c):
     # 눈 재질은 기본 갈색 그림을 쓴다: 그림 파일만 원하는 색으로 바꿔 끼운다
@@ -92,7 +87,6 @@ def eye_color(c):
     for img in bpy.data.images:
         if 'brown_eye' in img.name:
             img.filepath = path; img.reload(); img.name = want + '_eye'
-
 
 def tint(c):
     # 옷 색을 캐릭터마다 바꾼다 (같은 정장도 다르게 보이도록)
@@ -118,13 +112,11 @@ def tint(c):
                             else:
                                 n.inputs['Base Color'].default_value = (*rgb, 1)
 
-
 def shrink_textures(limit):
     for img in bpy.data.images:
         if img.size[0] > limit or img.size[1] > limit:
             k = limit / max(img.size)
             img.scale(max(1, int(img.size[0] * k)), max(1, int(img.size[1] * k)))
-
 
 def preview(c, path):
     sc = bpy.context.scene
@@ -149,7 +141,6 @@ def preview(c, path):
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
 
-
 def export(base, rig, path):
     # 장면에는 이 캐릭터 하나만 있다: 뼈대와 모든 메시(몸·눈·눈썹·속눈썹·이·혀·머리카락·옷)를 함께 내보낸다
     bpy.ops.object.select_all(action='DESELECT')
@@ -160,7 +151,6 @@ def export(base, rig, path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=False,
                               export_morph=True, export_morph_normal=False, export_skins=True, export_animations=False,
                               export_image_format='WEBP', export_image_quality=82, export_yup=True, export_extras=False)
-
 
 report = []
 for c in CFG['characters']:
