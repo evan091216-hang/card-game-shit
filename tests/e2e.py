@@ -94,6 +94,7 @@ async def to_lobby(pg):
 def watch(pg, errs, tag):
     pg.on('pageerror', lambda e: errs.append(tag + ' PAGEERROR ' + str(e)))
     pg.on('console', lambda m: errs.append(tag + ' CONSOLE ' + m.text) if m.type == 'error' else None)
+    pg.on('response', lambda r: errs.append(tag + ' HTTP %d %s' % (r.status, r.url[:120])) if r.status >= 400 else None)
 
 
 async def flow_2d(b, url, errs):

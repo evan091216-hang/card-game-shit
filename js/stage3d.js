@@ -45,7 +45,7 @@ function noise(g, w, h, n, alpha, light) {
   }
 }
 // 테이블 펠트: 방 등급마다 색이 다르다 (Beginner 초록, Amateur 청록, Pro 버건디, Master 검정+금)
-const FELT = ['#0e4a34', '#0d3d4d', '#5a1626', '#15151a'];
+const FELT = ['#0b3a29', '#0b3440', '#4a1220', '#121215'];
 const feltCache = {};
 function feltTex(tier, half) {
   const key = tier + (half ? 'h' : '');
@@ -53,20 +53,47 @@ function feltTex(tier, half) {
   return (feltCache[key] = canvasTex(1024, 1024, (g, w, h) => {
     const base = FELT[tier];
     g.fillStyle = base; g.fillRect(0, 0, w, h);
-    noise(g, w, h, 26000, 0.10, false); noise(g, w, h, 16000, 0.05, true);
+    noise(g, w, h, 20000, 0.06, false); noise(g, w, h, 12000, 0.03, true);
     const rg = g.createRadialGradient(w / 2, h / 2, w * 0.05, w / 2, h / 2, w * 0.5);
     rg.addColorStop(0, 'rgba(255,255,255,0.10)'); rg.addColorStop(0.7, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.45)');
     g.fillStyle = rg; g.fillRect(0, 0, w, h);
-    const gold = tier === 3 ? 'rgba(222,186,92,0.85)' : 'rgba(212,175,55,0.45)';
-    g.strokeStyle = gold; g.lineWidth = 5;
+    const gold = tier === 3 ? 'rgba(222,186,92,0.7)' : 'rgba(212,175,55,0.32)';
+    g.strokeStyle = gold; g.lineWidth = 3;
     g.beginPath(); g.arc(w / 2, h / 2, w * 0.43, 0, TAU); g.stroke();
-    g.lineWidth = 2; g.beginPath(); g.arc(w / 2, h / 2, w * 0.405, 0, TAU); g.stroke();
-    // 가운데 장식 무늬(글자·로고 없음)
-    g.save(); g.translate(w / 2, h / 2); g.strokeStyle = tier === 3 ? 'rgba(222,186,92,0.35)' : 'rgba(212,175,55,0.16)'; g.lineWidth = 3;
-    for (let k = 0; k < 8; k++) { g.rotate(TAU / 8); g.beginPath(); g.ellipse(0, -w * 0.09, w * 0.025, w * 0.07, 0, 0, TAU); g.stroke(); }
-    g.beginPath(); g.arc(0, 0, w * 0.18, 0, TAU); g.stroke();
+    g.lineWidth = 1.2; g.beginPath(); g.arc(w / 2, h / 2, w * 0.415, 0, TAU); g.stroke();
+    // 가운데: 아주 옅은 문장(실제 고급 테이블처럼 은은하게)
+    g.save(); g.translate(w / 2, h / 2); g.strokeStyle = tier === 3 ? 'rgba(222,186,92,0.28)' : 'rgba(212,175,55,0.10)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, w * 0.075, 0, TAU); g.stroke(); g.beginPath(); g.arc(0, 0, w * 0.065, 0, TAU); g.stroke();
+    g.fillStyle = g.strokeStyle; suitPath(g, 'S', 0, 0, w * 0.0016);
     g.restore();
   }));
+}
+// 높이 그림 → 법선 맵 (펠트 섬유, 가죽 주름 같은 미세한 요철)
+function normalTex(size, drawHeight, strength, repeat) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+  g.fillStyle = '#808080'; g.fillRect(0, 0, size, size); drawHeight(g, size);
+  const src = g.getImageData(0, 0, size, size), d = src.data, out = g.createImageData(size, size), o = out.data;
+  const H = (x, y) => d[(((y + size) % size) * size + ((x + size) % size)) * 4] / 255;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * strength, dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+    const l = Math.hypot(dx, dy, 1), i = (y * size + x) * 4;
+    o[i] = (-dx / l * 0.5 + 0.5) * 255; o[i + 1] = (dy / l * 0.5 + 0.5) * 255; o[i + 2] = (1 / l * 0.5 + 0.5) * 255; o[i + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.anisotropy = 4;
+  return t;
+}
+let _feltN, _leatherN;
+function feltNormal() {
+  return _feltN || (_feltN = normalTex(256, (g, n) => {
+    for (let i = 0; i < 9000; i++) { const x = Math.random() * n, y = Math.random() * n, a = Math.random() * TAU, l = 2 + Math.random() * 4; g.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${0.25 + Math.random() * 0.3})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  }, 2.2, 10));
+}
+function leatherNormal() {
+  return _leatherN || (_leatherN = normalTex(256, (g, n) => {
+    for (let i = 0; i < 1400; i++) { const x = Math.random() * n, y = Math.random() * n, r = 2 + Math.random() * 5; const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(255,255,255,0.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    g.strokeStyle = 'rgba(0,0,0,0.4)'; for (let i = 0; i < 260; i++) { const x = Math.random() * n, y = Math.random() * n; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 18, y + (Math.random() - 0.5) * 18); g.stroke(); }
+  }, 3.5, 6));
 }
 let _carpet, _wood, _bokehSprite, _chipTex, _leather;
 function carpetTex() {
@@ -101,62 +128,100 @@ function bokehSprite() {
     g.fillStyle = rg; g.fillRect(0, 0, w, h);
   }));
 }
-function chipTex() {
-  return _chipTex || (_chipTex = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-    g.translate(64, 64);
-    for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#ffffff' : '#d9d9d9'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 64, k * TAU / 8, (k + 0.5) * TAU / 8); g.fill(); }
-    g.fillStyle = '#f3f3f3'; g.beginPath(); g.arc(0, 0, 40, 0, TAU); g.fill();
-    g.strokeStyle = '#bdbdbd'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 34, 0, TAU); g.stroke();
-  }));
+// ---------- 카지노 클레이 칩 ----------
+// 무늬(map)와 '칩 색이 들어갈 자리'(mask)를 따로 그린다. 셰이더에서 mask=1인 곳만 칩마다 다른 색을 곱하므로
+// 흰 모서리 인서트·크림색 가운데 인레이·금박 테두리는 어느 칩이든 그대로 남는다(실제 칩과 같은 구조).
+const CHIP_INSERTS = 6, CHIP_A0 = TAU / 12;
+function chipCapCanvas(mask) {
+  return canvasTex(512, 512, (g, w) => {
+    const c = w / 2, R = w / 2;
+    const at = (th, k) => [c + Math.cos(th) * R * k, c - Math.sin(th) * R * k]; // 원기둥 뚜껑 UV와 같은 방향
+    g.fillStyle = mask ? '#000' : '#f4f1ea'; g.fillRect(0, 0, w, w);
+    g.fillStyle = mask ? '#fff' : '#e9e5dc'; g.beginPath(); g.arc(c, c, R, 0, TAU); g.fill();
+    if (!mask) { noise(g, w, w, 9000, 0.07, false); noise(g, w, w, 5000, 0.06, true); }
+    // 모서리 인서트(흰 사각형 6개)
+    g.fillStyle = mask ? '#000' : '#fbfaf6';
+    for (let k = 0; k < CHIP_INSERTS; k++) {
+      const th = CHIP_A0 + k * TAU / CHIP_INSERTS;
+      g.save(); const [x, y] = at(th, 0.86); g.translate(x, y); g.rotate(-th);
+      g.beginPath(); g.roundRect(-R * 0.14, -R * 0.11, R * 0.28, R * 0.22, 4); g.fill(); g.restore();
+    }
+    // 안쪽 점선 고리
+    g.strokeStyle = mask ? '#000' : 'rgba(255,255,255,0.92)'; g.lineWidth = R * 0.028; g.setLineDash([R * 0.07, R * 0.05]);
+    g.beginPath(); g.arc(c, c, R * 0.66, 0, TAU); g.stroke(); g.setLineDash([]);
+    // 가운데 인레이(크림색 종이 + 금박 테두리 + 무늬)
+    g.fillStyle = mask ? '#000' : '#efe6d2'; g.beginPath(); g.arc(c, c, R * 0.52, 0, TAU); g.fill();
+    if (!mask) {
+      const lg = g.createRadialGradient(c - R * 0.15, c - R * 0.2, R * 0.05, c, c, R * 0.52);
+      lg.addColorStop(0, 'rgba(255,255,255,0.35)'); lg.addColorStop(1, 'rgba(120,96,60,0.18)');
+      g.fillStyle = lg; g.fill();
+      g.strokeStyle = '#b8913f'; g.lineWidth = R * 0.03; g.beginPath(); g.arc(c, c, R * 0.5, 0, TAU); g.stroke();
+      g.lineWidth = R * 0.01; g.beginPath(); g.arc(c, c, R * 0.44, 0, TAU); g.stroke();
+      g.fillStyle = 'rgba(120,92,40,0.55)';
+      for (let k = 0; k < 24; k++) { const th = k * TAU / 24; const [x, y] = at(th, 0.47); g.beginPath(); g.arc(x, y, R * 0.008, 0, TAU); g.fill(); }
+      g.fillStyle = 'rgba(90,64,28,0.75)'; suitPath(g, 'S', c, c, R * 0.012);
+    }
+    // 가장자리 살짝 어둡게(모서리 마모)
+    if (!mask) { const eg = g.createRadialGradient(c, c, R * 0.9, c, c, R); eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,0.25)'); g.fillStyle = eg; g.beginPath(); g.arc(c, c, R, 0, TAU); g.fill(); }
+  }, { linear: mask });
+}
+function chipSideCanvas(mask) {
+  return canvasTex(512, 32, (g, w, h) => {
+    g.fillStyle = mask ? '#fff' : '#e9e5dc'; g.fillRect(0, 0, w, h);
+    if (!mask) noise(g, w, h, 1500, 0.08, false);
+    g.fillStyle = mask ? '#000' : '#fbfaf6';
+    for (let k = 0; k < CHIP_INSERTS; k++) {
+      // 원기둥 옆면 u = θ/2π, 뚜껑 UV도 같은 θ를 쓴다 → 같은 각도에 그리면 인서트가 옆면까지 이어진다
+      const u = (CHIP_A0 + k * TAU / CHIP_INSERTS) / TAU;
+      g.fillRect(u * w - w * 0.022, 0, w * 0.044, h);
+    }
+    if (!mask) { g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2); }
+  }, { linear: mask });
+}
+function chipMaterial(map, maskTex) {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.chipMask = { value: maskTex };
+    sh.fragmentShader = 'uniform sampler2D chipMask;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', '')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      #if defined( USE_INSTANCING_COLOR ) || defined( USE_COLOR )
+        float chipK = texture2D( chipMask, vMapUv ).r;
+        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vColor, chipK );
+      #endif`);
+  };
+  m.customProgramCacheKey = () => 'chip';
+  return m;
+}
+function chipMaterials() {
+  if (_chipTex) return _chipTex;
+  const cap = chipMaterial(chipCapCanvas(false), chipCapCanvas(true));
+  const side = chipMaterial(chipSideCanvas(false), chipSideCanvas(true));
+  return (_chipTex = [side, cap, cap]);
 }
 
 // ---------- 카드 그림(아틀라스): 52장 + 뒷면 ----------
-const CW = 128, CH = 180;
+// 실제 카지노 카드처럼: 크림색 종이 결, 세리프 숫자, 표준 핍 배치, 그림 카드는 장식 테두리(인물 그림 없음),
+// 뒷면은 흰 테두리 + 짙은 초록 격자 + 금선.
+const CW = 192, CH = 270;
 let atlasTex = null;
-function suitPath(g, s, x, y, k) {
-  g.save(); g.translate(x, y); g.scale(k, k); g.beginPath();
-  if (s === 'H') { g.moveTo(0, 6); g.bezierCurveTo(-14, -4, -8, -16, 0, -8); g.bezierCurveTo(8, -16, 14, -4, 0, 6); }
-  else if (s === 'D') { g.moveTo(0, -11); g.lineTo(8, 0); g.lineTo(0, 11); g.lineTo(-8, 0); g.closePath(); }
-  else if (s === 'S') { g.moveTo(0, -11); g.bezierCurveTo(10, -2, 13, 6, 4, 6); g.quadraticCurveTo(2, 6, 1, 4); g.lineTo(3, 11); g.lineTo(-3, 11); g.lineTo(-1, 4); g.quadraticCurveTo(-2, 6, -4, 6); g.bezierCurveTo(-13, 6, -10, -2, 0, -11); }
-  else { g.arc(0, -5, 4.6, 0, TAU); g.moveTo(-4, 1); g.arc(-5, 1.5, 4.6, 0, TAU); g.moveTo(9.6, 1.5); g.arc(5, 1.5, 4.6, 0, TAU); g.moveTo(-1.2, 3); g.lineTo(-3, 11); g.lineTo(3, 11); g.lineTo(1.2, 3); }
-  g.fill(); g.restore();
-}
-const RT = r => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' })[r] || String(r);
+const suitPath = (g, s, x, y, k) => CL.cards.suitPath(g, s, x, y, k);
+const cardFace = (g, r, s) => CL.cards.paintFace(g, r, s);
+const cardBack = g => CL.cards.paintBack(g);
 function cardAtlas() {
   if (atlasTex) return atlasTex;
   const suits = ['S', 'D', 'H', 'C'];
   atlasTex = canvasTex(CW * 14, CH * 4, (g) => {
     for (let si = 0; si < 4; si++) for (let r = 0; r <= 13; r++) {
-      const x = r * CW, y = si * CH;
-      g.save(); g.translate(x, y);
-      g.beginPath(); g.roundRect(2, 2, CW - 4, CH - 4, 12);
-      if (r === 0) {
-        // 뒷면 (첫 줄만 쓰지만 모든 줄에 그려 둔다)
-        g.fillStyle = '#6e1626'; g.fill(); g.strokeStyle = '#d4af37'; g.lineWidth = 3; g.stroke();
-        g.strokeStyle = 'rgba(212,175,55,0.8)'; g.lineWidth = 2; g.strokeRect(12, 12, CW - 24, CH - 24);
-        g.beginPath(); g.moveTo(CW / 2, 30); g.lineTo(CW - 30, CH / 2); g.lineTo(CW / 2, CH - 30); g.lineTo(30, CH / 2); g.closePath(); g.stroke();
-        g.fillStyle = '#d4af37'; g.beginPath(); g.arc(CW / 2, CH / 2, 9, 0, TAU); g.fill();
-        g.restore(); continue;
-      }
-      const s = suits[si], red = s === 'H' || s === 'D', col = red ? '#c0262d' : '#17171c';
-      g.fillStyle = '#fbf8ef'; g.fill(); g.strokeStyle = '#b8ae99'; g.lineWidth = 2; g.stroke();
-      g.fillStyle = col; g.font = 'bold 40px Georgia, "Times New Roman", serif'; g.textAlign = 'left'; g.textBaseline = 'top';
-      g.fillText(RT(r), 10, 8);
-      suitPath(g, s, 22, 66, 1.4);
-      g.save(); g.translate(CW, CH); g.rotate(Math.PI); g.fillText(RT(r), 10, 8); suitPath(g, s, 22, 66, 1.4); g.restore();
-      if (r > 10) {
-        g.fillStyle = red ? '#f6dede' : '#e3e6ee'; g.fillRect(36, 44, 56, 92); g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(36, 44, 56, 92);
-        g.fillStyle = '#c9a23c'; g.beginPath(); g.moveTo(46, 70); g.lineTo(52, 56); g.lineTo(64, 68); g.lineTo(76, 56); g.lineTo(82, 70); g.closePath(); g.fill();
-        g.fillStyle = col; g.font = 'bold 44px Georgia, serif'; g.textAlign = 'center'; g.fillText(RT(r), 64, 78);
-      } else suitPath(g, s, 64, 96, r === 1 ? 3.4 : 2.6);
+      g.save(); g.translate(r * CW, si * CH);
+      g.beginPath(); g.roundRect(3, 3, CW - 6, CH - 6, 14);
+      if (r === 0) cardBack(g); else cardFace(g, r, suits[si]);
       g.restore();
     }
   });
   atlasTex.anisotropy = 8;
   return atlasTex;
 }
-
 // ================= 재질 =================
 const matCache = new Map();
 function mat(color, o) {
@@ -217,7 +282,7 @@ function geo() {
     G.fanBy[n] = mergeGeometries(parts);
   }
   G.fan = G.fanBy[7];
-  G.chip = new THREE.CylinderGeometry(0.021, 0.021, 0.0065, 20);
+  G.chip = new THREE.CylinderGeometry(0.0195, 0.0195, 0.0066, 40);
   G.box = new THREE.BoxGeometry(1, 1, 1);
   G.cyl = new THREE.CylinderGeometry(1, 1, 1, 16);
   // 몸통: 회전체(허리→가슴→어깨→목) 를 앞뒤로 눌러 납작하게
@@ -674,7 +739,7 @@ let _backMat = null;
 function backMat() {
   if (_backMat) return _backMat;
   const t = cardAtlas().clone(); t.repeat.set(1 / 14, 1 / 4); t.offset.set(0, 3 / 4); t.needsUpdate = true;
-  return (_backMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, side: THREE.DoubleSide }));
+  return (_backMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, alphaTest: 0.5, side: THREE.DoubleSide }));
 }
 
 // ================= 방(라운지) =================
@@ -765,11 +830,13 @@ function makeTable(shape, tier) {
   const g = new THREE.Group();
   const R = 0.95, H = 0.76;
   const half = shape === 'half';
-  const feltM = new THREE.MeshStandardMaterial({ map: feltTex(tier), roughness: 0.92, color: '#ffffff' });
+  // 펠트: 벨벳처럼 가장자리에서 은은하게 빛나는 sheen + 섬유 법선
+  const feltM = new THREE.MeshPhysicalMaterial({ map: feltTex(tier), roughness: 0.95, color: '#ffffff', sheen: 1, sheenRoughness: 0.7, sheenColor: new THREE.Color('#1c3327'), normalMap: feltNormal(), normalScale: new THREE.Vector2(0.35, 0.35) });
   const felt = new THREE.Mesh(half ? new THREE.CylinderGeometry(R * 1.15, R * 1.15, 0.04, 64, 1, false, -Math.PI / 2, Math.PI) : new THREE.CylinderGeometry(R, R, 0.04, 64), feltM);
   felt.position.y = H; felt.receiveShadow = true; g.add(felt);
   g.userData.felt = feltM;
-  const railM = new THREE.MeshStandardMaterial({ color: '#241312', roughness: 0.42, map: leatherTex() });
+  // 가죽 레일: 짙은 마호가니 가죽, 잔주름 법선 + 얇은 코팅 광
+  const railM = new THREE.MeshPhysicalMaterial({ color: '#2a140e', roughness: 0.5, normalMap: leatherNormal(), normalScale: new THREE.Vector2(0.6, 0.6), clearcoat: 0.35, clearcoatRoughness: 0.45 });
   const rail = new THREE.Mesh(new THREE.TorusGeometry(half ? R * 1.15 : R, 0.07, 14, 72, half ? Math.PI : TAU), railM);
   rail.rotation.x = Math.PI / 2; rail.position.y = H + 0.03; rail.castShadow = true; rail.receiveShadow = true; g.add(rail);
   const trim = new THREE.Mesh(new THREE.TorusGeometry((half ? R * 1.15 : R) - 0.075, 0.008, 6, 72, half ? Math.PI : TAU), GOLD());
@@ -781,7 +848,7 @@ function makeTable(shape, tier) {
     cab.position.set(0, (H - 0.04) / 2, 0.12); cab.receiveShadow = true; g.add(cab);
   }
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.4, H - 0.02, 24), DARKMETAL()); ped.position.y = (H - 0.02) / 2; g.add(ped);
-  const apron = new THREE.Mesh(new THREE.CylinderGeometry(half ? R * 1.15 : R, (half ? R * 1.15 : R) - 0.05, 0.1, 64, 1, true, half ? -Math.PI / 2 : 0, half ? Math.PI : TAU), new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.45, color: '#b49a88', side: THREE.DoubleSide }));
+  const apron = new THREE.Mesh(new THREE.CylinderGeometry(half ? R * 1.15 : R, (half ? R * 1.15 : R) - 0.05, 0.1, 64, 1, true, half ? -Math.PI / 2 : 0, half ? Math.PI : TAU), new THREE.MeshPhysicalMaterial({ map: woodTex(), roughness: 0.4, color: '#b49a88', clearcoat: 0.8, clearcoatRoughness: 0.18, side: THREE.DoubleSide }));
   apron.position.y = H - 0.05; g.add(apron);
   return g;
 }
@@ -821,8 +888,7 @@ function buildMain() {
   deckBox.castShadow = true; T.deck.add(deckBox); T.deck.position.set(-0.28, 0.795, -0.05); T.deck.rotation.y = 0.25;
   T.group.add(T.deck);
   // 칩: 하나의 InstancedMesh(최대 260개)
-  const chipM = new THREE.MeshStandardMaterial({ map: chipTex(), roughness: 0.35, metalness: 0.05 });
-  T.chips = new THREE.InstancedMesh(G.chip, chipM, 260); T.chips.castShadow = true; T.chips.count = 0;
+  T.chips = new THREE.InstancedMesh(G.chip, chipMaterials(), 260); T.chips.castShadow = true; T.chips.count = 0;
   T.chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   T.group.add(T.chips);
   T.chipList = [];
@@ -830,7 +896,7 @@ function buildMain() {
   T.cards = [];
   for (let k = 0; k < 40; k++) {
     const g = new THREE.Group();
-    const fm = new THREE.MeshStandardMaterial({ map: cardAtlas().clone(), roughness: 0.5 });
+    const fm = new THREE.MeshStandardMaterial({ map: cardAtlas().clone(), roughness: 0.42, alphaTest: 0.5 });
     fm.map.repeat.set(1 / 14, 1 / 4); fm.map.needsUpdate = true;
     const front = new THREE.Mesh(G.card, fm); front.rotation.x = -Math.PI / 2;
     const back = new THREE.Mesh(G.card, backMat()); back.rotation.x = Math.PI / 2; back.position.y = -0.0006;
@@ -966,7 +1032,8 @@ function meWorld(out) { return out.set(0, 0.95, 1.0); }
 function charOf(a) { if (!a) return null; if (ST.me && a.uid === ST.me.uid) return null; return ST.chars.get(a.uid) || (ST.dealer && ST.dealer.actor && ST.dealer.actor.uid === a.uid ? ST.dealer : null); }
 
 // 칩: 색은 액수 단위별
-const CHIP_COL = [['#e8e4da', 1], ['#c0302c', 5], ['#2f6fd0', 25], ['#1f8a4c', 100], ['#1a1a1e', 500], ['#7b3fbf', 1000], ['#d8a73a', 5000]];
+// 실제 카지노 관례에 가까운 색: 흰 1 · 빨강 5 · 초록 25 · 검정 100 · 보라 500 · 노랑 1000 · 주황 5000 (색은 칩 몸통에만 곱해진다)
+const CHIP_COL = [['#f2efe8', 1], ['#a3161c', 5], ['#1d6b3c', 25], ['#1b1a1c', 100], ['#5b2a7e', 500], ['#d9b23a', 1000], ['#d2662a', 5000]];
 function chipStack(amount, max) {
   const out = [];
   let left = amount;
@@ -1229,6 +1296,8 @@ const stage = {
     ST.chars.forEach(c => { c.worldHead(_v); const w = _v.clone(); _v.project(camera); out.heads.push({ w: w.toArray().map(v => +v.toFixed(2)), ndc: [+_v.x.toFixed(2), +_v.y.toFixed(2)] }); });
     return out;
   },
+  // 개발용: 카메라를 원하는 곳에 둔다(자동 배치는 다음 relayout 때 돌아온다)
+  _peek(p, t) { ST.camPosT.fromArray(p); ST.camTgtT.fromArray(t); camera.position.fromArray(p); },
   relayout() { if (ST.mode === 'game') { ST.stageFrac = layoutFrac(); fitGameCamera(); } },
   replace(oldA, newA, el) {
     const c = ST.chars.get(oldA.uid); if (!c) return;

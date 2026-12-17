@@ -305,3 +305,76 @@ body.three .bar { background: linear-gradient(180deg, rgba(7,6,10,.85), rgba(7,6
   .table-screen.three .stage-area { min-height: 46vh; }
   .table-screen.three .focus-face { width: 140px; height: 156px; }
 }
+
+/* =====================================================================
+   카드 라운지 디자인 시스템 (고급 라운지 재질 언어)
+   팔레트: 마호가니 · 짙은 숲 초록 · 황동/앤티크 골드 · 차콜 · 크림 · 청록 포인트
+   재질: 가죽(패널) · 황동(테두리, 주요 버튼) · 마호가니 목재(바) · 유리(3D 위 정보창)
+   규칙: 3D는 물건(테이블·카드·칩·사람), CSS는 기능 화면. 둘이 같은 색과 재질을 쓴다.
+   빛은 화면 위쪽에서 온다(윗면 밝게, 아랫면 그림자). 발광(글로우)은 차례 표시에만 약하게.
+   ===================================================================== */
+:root {
+  --mahogany: #3a1b12; --mahogany-2: #24100b; --forest: #0f3527; --forest-2: #0a241b;
+  --brass-hi: #f1dca0; --brass: #c9a23c; --brass-lo: #7a5a22; --charcoal: #121114; --charcoal-2: #1b191d;
+  --cream: #eee3cb; --muted: #a99d88; --teal: #3c8e88; --danger: #c2473a;
+  --gold: var(--brass); --gold-soft: #9c7d3f; --line: rgba(201,162,60,.28);
+  --serif: Georgia, "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Times New Roman", serif;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
+  /* 가죽 결: 인라인 SVG 노이즈(외부 파일 없음) */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  --leather: var(--grain), radial-gradient(120% 90% at 30% 0%, rgba(255,226,180,.07), rgba(0,0,0,0) 60%), linear-gradient(180deg, #2a1712, #160c0a);
+  --leather-dark: var(--grain), linear-gradient(180deg, #1d1210, #0e0908);
+  --brass-edge: linear-gradient(160deg, var(--brass-hi), var(--brass) 28%, var(--brass-lo) 52%, #e2c67e 74%, #6e4f1c);
+  --brass-face: linear-gradient(180deg, #ecd28b, #c9a23c 46%, #a9832c 54%, #d8b860);
+  --shadow-1: 0 1px 0 rgba(255,236,200,.08) inset, 0 -1px 0 rgba(0,0,0,.5) inset, 0 6px 16px rgba(0,0,0,.45);
+}
+body { background-color: var(--charcoal); }
+h1, h2, .t-title, .g-name, .modal h2, .bar h2 { font-family: var(--serif); letter-spacing: .01em; }
+h1 { color: var(--brass-hi); text-shadow: 0 1px 0 #000, 0 0 18px rgba(201,162,60,.18); }
+h2, h3 { color: var(--brass); }
+.t-money, .coins, .me-coins b, .trust b, .delta { font-variant-numeric: tabular-nums; }
+
+/* 패널(가죽 + 황동 테두리) */
+.modal, .game-card, .room, .news, .lobby-top, .rank-list, .manual, .stat-row {
+  background: var(--leather) padding-box, var(--brass-edge) border-box !important;
+  border: 1px solid transparent !important; box-shadow: var(--shadow-1);
+}
+.modal { border-radius: var(--r-lg); }
+.modal h2 { color: var(--brass-hi); border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
+.game-card .g-name { color: var(--brass-hi); font-size: 19px; }
+.room.on { background: linear-gradient(180deg, rgba(201,162,60,.16), rgba(201,162,60,.04)), var(--leather) padding-box, var(--brass-edge) border-box !important; box-shadow: 0 0 0 1px var(--brass) inset, var(--shadow-1); }
+
+/* 버튼: 기본은 가죽 + 황동 테두리, 주요 동작은 황동 판(음각 글씨) */
+.btn {
+  background: var(--leather-dark) padding-box, var(--brass-edge) border-box; border: 1px solid transparent;
+  color: var(--cream); border-radius: var(--r-md); box-shadow: var(--shadow-1); text-shadow: 0 1px 0 #000;
+  transition: transform .08s ease, filter .12s ease;
+}
+.btn:active:not(:disabled) { transform: translateY(1px); filter: brightness(.9); box-shadow: 0 2px 6px rgba(0,0,0,.5) inset; }
+.btn.primary { background: var(--grain), var(--brass-face) padding-box, linear-gradient(180deg, #fff0c2, #6e4f1c) border-box; color: #2a1c08; text-shadow: 0 1px 0 rgba(255,240,200,.6); font-weight: 800; }
+.btn.danger { background: linear-gradient(180deg, rgba(194,71,58,.22), rgba(0,0,0,0)), var(--leather-dark) padding-box, linear-gradient(160deg, #e8907f, #7a2318) border-box; color: #ffd2c8; }
+.btn.ghost { background: rgba(0,0,0,.25) padding-box, var(--brass-edge) border-box; }
+.btn:disabled { filter: grayscale(.6); opacity: .42; }
+.chip { background: var(--leather-dark) padding-box, var(--brass-edge) border-box; border: 1px solid transparent; }
+.chip[aria-pressed="true"] { background: var(--brass-face) padding-box, linear-gradient(180deg, #fff0c2, #6e4f1c) border-box; color: #2a1c08; }
+input, select, textarea { background: #0d0a09; border: 1px solid var(--brass-lo); color: var(--cream); border-radius: var(--r-sm); box-shadow: 0 2px 4px rgba(0,0,0,.6) inset; }
+
+/* 게임 화면: 위 바, 정보창, 손패 받침, 표정 버튼 */
+.table-screen .tbar { background: linear-gradient(180deg, rgba(10,8,8,.85), rgba(10,8,8,0)); }
+.table-screen .t-title { color: var(--brass-hi); }
+.table-screen.three .seat { background: linear-gradient(180deg, rgba(36,22,16,.78), rgba(12,9,8,.82)) padding-box, var(--brass-edge) border-box; border: 1px solid transparent; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.table-screen.three .seat .nick { font-family: var(--serif); color: var(--cream); }
+.table-screen.three .seat.turn { background: linear-gradient(180deg, rgba(60,142,136,.35), rgba(12,9,8,.85)) padding-box, linear-gradient(160deg, #bff0ea, var(--teal) 40%, #1d4f4b) border-box; box-shadow: 0 0 10px rgba(60,142,136,.55); }
+/* 얼굴 창은 아래 3D 화면이 비쳐야 하므로 배경 없이 황동 테두리만 */
+.table-screen.three .focus-face, .table-screen.three .me-seat .seat .face { background: transparent !important; border: 2px solid var(--brass); box-shadow: 0 0 0 1px #5a4118, inset 0 0 0 1px rgba(241,220,160,.55), 0 6px 18px rgba(0,0,0,.5); }
+.table-screen.three .me-seat .seat, .table-screen.three .me-seat .seat.turn { background: none !important; border: 0 !important; box-shadow: none !important; }
+.table-screen.three .me-seat .seat.turn .face { border-color: var(--teal); box-shadow: 0 0 0 1px #1d4f4b, 0 0 12px rgba(60,142,136,.6); }
+.table-screen.three .center { background: var(--grain), linear-gradient(180deg, rgba(14,10,9,0), rgba(14,10,9,.7) 16%, rgba(14,10,9,.86)); }
+.table-screen.three .tlog, .table-screen.three .hand, .table-screen.three .actions { background: var(--grain), rgba(14,10,9,.86); }
+.table-screen .hand { border-top: 1px solid rgba(201,162,60,.25); }
+.emo { background: var(--leather-dark) padding-box, var(--brass-edge) border-box; border: 1px solid transparent; box-shadow: var(--shadow-1); }
+.emo.on { background: linear-gradient(180deg, rgba(60,142,136,.35), rgba(0,0,0,.2)), var(--leather-dark) padding-box, linear-gradient(160deg, #bff0ea, var(--teal) 40%, #1d4f4b) border-box; }
+.card { filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+.stam i { background: linear-gradient(90deg, #2c6e68, var(--teal), #7cc4bc); }
+#toast { background: var(--leather) padding-box, var(--brass-edge) border-box; border: 1px solid transparent; color: var(--cream); }
+.boot-error { background: var(--leather); }
