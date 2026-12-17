@@ -1,0 +1,289 @@
+// 실사 캐릭터 (Blender + MPFB로 만든 GLB: 스킨 메시 + game_engine 뼈대 + ARKit 표정 모프 29개)
+// 기존 절차 캐릭터(Character)와 같은 겉모습(API)을 가진다: root, head, arms[].wr, fan, setFan, play, setBase,
+// worldHand, worldHead, update(dt, now, p), lookAt, talkUntil, shake, seed, actor.
+// 그래서 무대 코드는 어떤 캐릭터인지 몰라도 된다. 파일을 못 받으면 절차 캐릭터가 그대로 남는다.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const V3 = THREE.Vector3, Q = THREE.Quaternion;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+const AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
+const _q1 = new Q(), _q2 = new Q(), _q3 = new Q(), _v = new V3(), _v2 = new V3();
+
+// ---------- 모델 고르기: 성별·인종(+나이 느낌)으로 8명 중 하나, 머리색·옷 색은 캐릭터마다 물들인다 ----------
+const MODELS = {
+  남성: { 백인: ['m_vincent', 'm_arthur'], 황인: ['m_kenji'], 흑인: ['m_marcus'] },
+  여성: { 백인: ['f_elena', 'f_grace'], 황인: ['f_mina'], 흑인: ['f_amara'] },
+};
+export function modelFor(ch) {
+  const g = MODELS[ch.gender] || MODELS.남성, list = g[ch.race] || g.백인;
+  return list[(ch.id || 0) % list.length];
+}
+const HAIR_TINT = { 검정: '#3a3330', 파랑: '#5d6f9c', 노랑: '#f2d08a', 빨강: '#c0583e' };
+
+// ---------- 불러오기 (한 모델은 한 번만 받고, 자리마다 뼈대째 복제) ----------
+const cache = new Map(), scenes = new Map();
+let base = 'assets/chars/';
+export function setBase(url) { base = url; }
+export function load(name) {
+  if (!cache.has(name)) {
+    cache.set(name, new GLTFLoader().loadAsync(base + name + '.glb').then(g => { prepare(g.scene); scenes.set(name, g.scene); return g.scene; }));
+  }
+  return cache.get(name);
+}
+export function ready(name) { return scenes.get(name) || null; }
+function prepare(scene) {
+  scene.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material, n = (m.name || '').toLowerCase();
+    // Blender 내보내기는 모든 재질을 반투명으로 낸다: 몸·옷·이는 불투명, 머리카락·눈썹·속눈썹만 알파 컷
+    const cut = /eyebrow|eyelash|hair|short|long|bob|braid|ponytail|afro/.test(n);
+    m.transparent = false; m.depthWrite = true; m.alphaTest = cut ? 0.35 : 0; m.side = cut ? THREE.DoubleSide : THREE.FrontSide;
+    m.roughness = /body/.test(n) ? 0.62 : (cut ? 0.55 : 0.8); m.metalness = 0;
+    if (/body/.test(n)) { m.color.set('#ffffff'); }
+    o.castShadow = !cut; o.receiveShadow = true; o.frustumCulled = false;
+  });
+}
+
+// 이름 → 뼈 찾기
+function bones(root) { const b = {}; root.traverse(o => { if (o.isBone) b[o.name] = o; }); return b; }
+
+// 관절 하나: 쉬는 자세(rest) 기준으로, '부모의 쉬는 자세 좌표계'에서 캐릭터 축(X·Y·Z) 회전을 건다.
+// local = (P⁻¹ · R · P) · rest   (P: 부모의 캐릭터 공간 회전, 쉬는 자세)
+class Joint {
+  constructor(bone, charInv) {
+    this.b = bone; this.rest = bone.quaternion.clone();
+    bone.parent.updateWorldMatrix(true, false);
+    this.P = new Q(); bone.parent.getWorldQuaternion(this.P); this.P.premultiply(charInv);
+    this.Pi = this.P.clone().invert();
+  }
+  // R: 캐릭터 공간 회전
+  set(R) { this.b.quaternion.copy(this.Pi).multiply(R).multiply(this.P).multiply(this.rest); }
+}
+
+// ---------- 표정: 2D 표정 수치 → ARKit 모프 세기 ----------
+const MORPHS = ['browDownLeft', 'browDownRight', 'browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'cheekSquintLeft', 'cheekSquintRight',
+  'eyeBlinkLeft', 'eyeBlinkRight', 'eyeSquintLeft', 'eyeSquintRight', 'eyeWideLeft', 'eyeWideRight', 'jawOpen', 'mouthFrownLeft', 'mouthFrownRight',
+  'mouthLeft', 'mouthPressLeft', 'mouthPressRight', 'mouthPucker', 'mouthRight', 'mouthRollLower', 'mouthShrugUpper', 'mouthSmileLeft', 'mouthSmileRight',
+  'mouthStretchLeft', 'mouthStretchRight', 'noseSneerLeft', 'noseSneerRight'];
+const MI = Object.fromEntries(MORPHS.map((n, i) => [n, i]));
+const W = new Float32Array(MORPHS.length);
+// 2D 얼굴은 '보는 사람 기준' 왼쪽(L)이다. 실사 모델의 Left는 '그 사람의' 왼쪽 → 서로 바꿔 넣는다
+function faceWeights(p, talk) {
+  W.fill(0);
+  const pos = v => Math.max(0, v), s = (k, v) => { W[MI[k]] = clamp(v, 0, 1); };
+  const inner = -(p.bLi + p.bRi) / 2;                                   // +: 안쪽 올림
+  s('browInnerUp', inner / 8);
+  s('browDownRight', pos(p.bLi * 0.7 + p.bLo * 0.3) / 6); s('browDownLeft', pos(p.bRi * 0.7 + p.bRo * 0.3) / 6);
+  s('browOuterUpRight', -p.bLo / 8); s('browOuterUpLeft', -p.bRo / 8);
+  const open = clamp(p.open, 0, 1.4);
+  s('eyeBlinkLeft', 1 - open); s('eyeBlinkRight', 1 - open);
+  s('eyeWideLeft', (open - 1) / 0.3); s('eyeWideRight', (open - 1) / 0.3);
+  const smileR = p.curve * 0.13 - p.cL * 0.16, smileL = p.curve * 0.13 - p.cR * 0.16;
+  s('mouthSmileRight', smileR); s('mouthSmileLeft', smileL);
+  s('mouthFrownRight', -smileR * 1.1); s('mouthFrownLeft', -smileL * 1.1);
+  s('eyeSquintLeft', p.low * 0.7 + pos(smileL) * 0.3); s('eyeSquintRight', p.low * 0.7 + pos(smileR) * 0.3);
+  s('cheekSquintLeft', pos(smileL) * 0.6); s('cheekSquintRight', pos(smileR) * 0.6);
+  s('jawOpen', (clamp(p.mOpen, 0, 11) + talk) / 11 * 0.55);
+  s('mouthPucker', p.round * 0.8);
+  const wide = (p.mw - 11) / 6;
+  s('mouthStretchLeft', wide * 0.5); s('mouthStretchRight', wide * 0.5);
+  s('mouthPressLeft', -wide * 0.7); s('mouthPressRight', -wide * 0.7);
+  s('mouthShrugUpper', pos(-smileL - smileR) * 0.3);
+  s('noseSneerLeft', p.vein * 0.45 + pos(p.bRi) / 20); s('noseSneerRight', p.vein * 0.45 + pos(p.bLi) / 20);
+  if (p.wobble) { const w = Math.sin(performance.now() * 0.05) * 0.15 * p.wobble; s('mouthLeft', w); s('mouthRight', -w); }
+  return W;
+}
+
+// ---------- 캐릭터 ----------
+export class RealCharacter {
+  // src: load()로 받은 장면, ch: 캐릭터 정보, opts: {standing}, K: 무대에서 빌려 온 것(makeChair, POSES, JOINTS, fanGeo, backMat, sphereLo)
+  constructor(src, ch, opts, K) {
+    opts = opts || {}; this.ch = ch; this.opts = opts; this.K = K; this.real = true;
+    const rnd = k => { let x = Math.sin(((ch.id || 7) * 13.7 + k) * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    this.seed = rnd(1) * 100;
+    const root = this.root = new THREE.Group();
+    if (!opts.standing) root.add(K.makeChair());
+    const model = this.model = SkeletonUtils.clone(src);
+    root.add(model);
+    // 재질은 자리마다 따로(머리·옷 색을 물들이므로)
+    this.meshes = [];
+    model.traverse(o => {
+      if (!o.isMesh) return;
+      o.material = o.material.clone();
+      const n = o.material.name.toLowerCase();
+      if (/hair|short|long|bob|braid|ponytail|afro/.test(n) && !/eyebrow|eyelash/.test(n)) {
+        if (ch.hair === '대머리') o.visible = false; else if (HAIR_TINT[ch.hair]) o.material.color.set(HAIR_TINT[ch.hair]);
+      }
+      if (/suit|casual|elegant|work|sport/.test(n) && ch.outfit && ch.outfit.c1) {
+        // 2D 옷 색을 그대로 쓰면 원색이라 싸 보인다: 채도를 빼고 밝게 섞어 은은한 색조만 남긴다
+        const hsl = {}; o.material.color.set(ch.outfit.c1).getHSL(hsl);
+        o.material.color.setHSL(hsl.h, hsl.s * 0.3, 0.78);
+      }
+      o.layers.enable(2);
+      if (o.morphTargetDictionary) {
+        const map = MORPHS.map(k => o.morphTargetDictionary[k] ?? -1);
+        if (map.some(i => i >= 0)) this.meshes.push({ o, map });
+      }
+    });
+    const B = this.B = bones(model);
+    model.updateWorldMatrix(true, true);
+    const inv = new Q(); model.getWorldQuaternion(inv); inv.invert();
+    this.j = {};
+    for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r',
+      'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r'])
+      if (B[n]) this.j[n] = new Joint(B[n], inv);
+    // 팔을 몸 옆으로 내린 상태를 '0'으로 삼는다: 쉬는 자세(A/T 포즈)의 위팔 방향을 아래(-Y)로 돌리는 회전
+    this.armDown = [];
+    for (const side of ['l', 'r']) {
+      const up = B['upperarm_' + side], lo = B['lowerarm_' + side];
+      const a = up.getWorldPosition(new V3()), b = lo.getWorldPosition(new V3());
+      model.worldToLocal(a); model.worldToLocal(b);
+      const dir = b.sub(a).normalize();
+      this.armDown.push(new Q().setFromUnitVectors(dir, new V3(0, -1, 0)));
+    }
+    // 키·엉덩이 높이 (앉을 때 의자 높이에 맞춘다)
+    const hip = B.pelvis.getWorldPosition(new V3()); model.worldToLocal(hip);
+    const headP = B.head.getWorldPosition(new V3()); model.worldToLocal(headP);
+    this.hipY = hip.y; this.headY = headP.y;
+    this.sitY = 0.47; this.sitZ = -0.06;
+
+    // 무대가 쓰는 손잡이: 머리 방향(앞 = +Z), 손목, 카드 부채
+    this.head = new THREE.Object3D(); B.head.add(this.head);
+    this.head.position.set(0, 0.09, 0); // 눈높이 근처 (뼈 좌표계 기준, 아래에서 맞춘다)
+    this.arms = ['l', 'r'].map((s, i) => {
+      const wr = new THREE.Object3D(); B['hand_' + s].add(wr); wr.position.set(0, 0.06, 0);
+      return { wr, sx: i ? 1 : -1 };
+    });
+    this.fan = new THREE.Mesh(K.fanGeo(7), K.backMat()); this.fan.castShadow = true;
+    this.arms[0].wr.add(this.fan); this.fan.scale.setScalar(1);
+    this.setFan(0);
+    // 땀·눈물 (읽을 수 있는 신호라 실사에서도 남긴다)
+    const dropM = new THREE.MeshStandardMaterial({ color: '#d8f0ff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85 });
+    this.sweat = new THREE.Mesh(K.sphereLo, dropM); this.sweat.scale.set(0.006, 0.01, 0.006); this.sweat.visible = false;
+    this.tear = new THREE.Mesh(K.sphereLo, dropM); this.tear.scale.set(0.004, 0.007, 0.004); this.tear.visible = false;
+    root.add(this.sweat, this.tear);
+    this.J = {}; this.T = {};
+    for (const k of K.JOINTS) { this.J[k] = K.POSES.idle[k] || 0; this.T[k] = this.J[k]; }
+    this.action = null; this.base = 'idle'; this.lookAt = new V3(0, 0.9, 0);
+    this.talkUntil = 0; this.shake = 0; this.lookYaw = 0; this.lookPitch = 0;
+    this.pose(0);
+    this.alignHandles();
+  }
+  // 머리 손잡이를 캐릭터 정면(+Z)과 같은 방향으로 맞춘다(관찰 창 카메라가 얼굴 앞에 서도록)
+  alignHandles() {
+    this.root.updateWorldMatrix(true, true);
+    const qh = new Q(); this.B.head.getWorldQuaternion(qh);
+    const qr = new Q(); this.root.getWorldQuaternion(qr);
+    this.head.quaternion.copy(qh.invert().multiply(qr));
+    for (const a of this.arms) {
+      const qw = new Q(); a.wr.parent.getWorldQuaternion(qw);
+      a.wr.quaternion.copy(qw.invert().multiply(qr));
+    }
+    // 부채: 손바닥 앞, 위로 살짝 세움
+    this.fan.position.set(0.0, 0.0, 0.02); this.fan.rotation.set(-0.5, 0, 0);
+  }
+  setFan(n) { this.fanCount = n; const k = Math.min(7, n); this.fan.visible = k > 0; if (k > 0) this.fan.geometry = this.K.fanGeo(k); }
+  play(seq, then) { this.action = { seq, i: 0, t0: performance.now(), then: then || null }; this.applyPose(seq[0][0]); }
+  applyPose(name) {
+    const P = this.K.POSES, p = Object.assign({}, P.idle, P[this.base] || {}, P[name] || {});
+    for (const k of this.K.JOINTS) this.T[k] = p[k] || 0;
+    this.speed = (P[name] && P[name].speed) || 9;
+  }
+  setBase(name) { this.base = name; if (!this.action) this.applyPose(name); }
+  worldHand(right, out) { return this.arms[right ? 1 : 0].wr.getWorldPosition(out); }
+  worldHead(out) { return this.head.getWorldPosition(out); }
+
+  // 관절 목표(J)를 뼈 회전으로
+  pose(now) {
+    const J = this.J, j = this.j, t = now / 1000, s = this.seed;
+    const R = (axis, a) => _q1.setFromAxisAngle(axis, a);
+    const st = !!this.opts.standing;
+    // 앉기: 엉덩이를 의자 높이로, 허벅지는 앞으로, 종아리는 아래로
+    this.model.position.set(0, st ? J.rise : this.sitY - this.hipY + J.rise, st ? 0 : this.sitZ);
+    if (!st) {
+      for (const sd of ['l', 'r']) {
+        const sx = sd === 'l' ? 1 : -1;
+        j['thigh_' + sd].set(_q2.setFromAxisAngle(AX, -1.5).multiply(_q3.setFromAxisAngle(AY, sx * 0.12)));
+        j['calf_' + sd].set(R(AX, 1.45));
+        if (j['foot_' + sd]) j['foot_' + sd].set(R(AX, 0.05));
+      }
+    }
+    const br = Math.sin(t * 1.6 + s) * 0.5 + 0.5;
+    const lean = J.lean + Math.sin(t * 0.5 + s) * 0.01 + br * 0.006;
+    j.spine_01.set(_q2.setFromAxisAngle(AX, lean * 0.45).multiply(_q3.setFromAxisAngle(AY, J.twist * 0.5)));
+    j.spine_02.set(_q2.setFromAxisAngle(AX, lean * 0.35).multiply(_q3.setFromAxisAngle(AY, J.twist * 0.3)));
+    j.spine_03.set(_q2.setFromAxisAngle(AX, lean * 0.2).multiply(_q3.setFromAxisAngle(AY, J.twist * 0.2)));
+    // 머리: 바라보기 + 자세 + 숨쉬기 흔들림 (목 40%, 머리 60%)
+    const nod = this.talkUntil > now ? Math.sin(t * 9) * 0.03 : 0;
+    const hp = this.lookPitch * 0.7 + J.hp + Math.sin(t * 0.7 + s * 2) * 0.02 + nod - lean * 0.6;
+    const hy = this.lookYaw * 0.75 + J.hy + Math.sin(t * 0.43 + s) * 0.03;
+    let hr = J.hr + Math.sin(t * 0.37 + s) * 0.015;
+    if (this.shake > 0) hr += Math.sin(now * 0.08) * 0.05 * this.shake;
+    const HQ = k => _q2.setFromAxisAngle(AY, hy * k).multiply(_q3.setFromAxisAngle(AX, hp * k)).multiply(_q1.setFromAxisAngle(AZ, hr * k));
+    j.neck_01.set(HQ(0.4).clone()); j.head.set(HQ(0.6).clone());
+    // 팔: '아래로 내린 팔'에서 앞으로 들기(sx)·옆으로 벌리기(sz)·팔꿈치(e)·손목(w)
+    for (let i = 0; i < 2; i++) {
+      const L = i === 0, sd = L ? 'l' : 'r', sgn = L ? 1 : -1;
+      const sx = L ? J.lsx : J.rsx, sz = L ? J.lsz : J.rsz, w = L ? J.lw : J.rw;
+      // 자세표는 절차 캐릭터(짧은 팔) 기준이라 실사 팔에는 팔꿈치가 너무 접힌다: 0.78배로 펴서 손이 테이블 위에 오게 한다
+      const e = (L ? J.le : J.re) * 0.78;
+      const down = this.armDown[i];
+      // 위팔: 아래로 → 옆으로(sz) → 앞으로(sx)
+      const up = new Q().setFromAxisAngle(AX, sx).multiply(_q2.setFromAxisAngle(AZ, sgn * (sz + 0.08))).multiply(down);
+      j['upperarm_' + sd].set(up);
+      // 팔꿈치·손목은 '내린 팔' 좌표계의 X축 경첩: down⁻¹ · R · down
+      const dinv = down.clone().invert();
+      j['lowerarm_' + sd].set(dinv.clone().multiply(_q2.setFromAxisAngle(AX, e)).multiply(down));
+      j['hand_' + sd].set(dinv.multiply(_q2.setFromAxisAngle(AX, w)).multiply(down));
+    }
+  }
+  update(dt, now, p) {
+    if (this.action) {
+      const a = this.action, step = a.seq[a.i];
+      if (now - a.t0 > step[1]) {
+        a.i++; a.t0 = now;
+        if (a.i >= a.seq.length) { this.action = null; this.applyPose(this.base); if (a.then) a.then(); }
+        else this.applyPose(a.seq[a.i][0]);
+      }
+    }
+    const sp = this.speed || 9;
+    for (const k of this.K.JOINTS) this.J[k] = damp(this.J[k], this.T[k], sp, dt);
+    // 바라볼 곳 → 머리 방향 (몸 기준)
+    _v.copy(this.lookAt); this.root.worldToLocal(_v); _v.y -= this.sitY + (this.headY - this.hipY);
+    const yawT = clamp(Math.atan2(_v.x, _v.z), -0.9, 0.9), pitchT = clamp(-Math.atan2(_v.y, Math.hypot(_v.x, _v.z)), -0.5, 0.6);
+    this.lookYaw = damp(this.lookYaw, yawT, 4, dt); this.lookPitch = damp(this.lookPitch, pitchT, 4, dt);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 3);
+    this.pose(now);
+    if (p) this.face(p, now);
+  }
+  face(p, now) {
+    let talk = 0;
+    if (this.talkUntil > now) talk = Math.max(0, Math.sin(now * 0.028) * Math.sin(now * 0.011 + 1)) * 4.5;
+    const w = faceWeights(p, talk);
+    for (const { o, map } of this.meshes) {
+      const inf = o.morphTargetInfluences;
+      for (let i = 0; i < map.length; i++) if (map[i] >= 0) inf[map[i]] = w[i];
+    }
+    // 땀(이마 옆)·눈물(눈 아래)
+    this.sweat.visible = p.sweat > 0.3; this.tear.visible = p.tear > 0.3;
+    if (this.sweat.visible || this.tear.visible) {
+      this.root.updateWorldMatrix(true, true);
+      if (this.sweat.visible) { _v2.set(0.065, 0.05 - ((now / 1500) % 1) * 0.05, 0.06); this.head.localToWorld(_v2); this.root.worldToLocal(_v2); this.sweat.position.copy(_v2); }
+      if (this.tear.visible) { _v2.set(-0.032, -0.012 - ((now / 1800) % 1) * 0.04, 0.085); this.head.localToWorld(_v2); this.root.worldToLocal(_v2); this.tear.position.copy(_v2); }
+    }
+  }
+  idleFace(t) {
+    if (!this._idle) this._idle = Object.assign({}, window.CardLoungeFaces.EXPRESSIONS.poker.p);
+    const p = this._idle;
+    if (!this._blink || t > this._blink) { this._blinkT0 = t; this._blink = t + 2000 + Math.random() * 4000; }
+    const bt = (t - (this._blinkT0 || 0)) / 150;
+    p.open = bt >= 0 && bt <= 1 ? Math.abs(1 - 2 * bt) : 1;
+    const sm = Math.sin(t * 0.0004 + this.seed) > 0.7 ? 1 : 0;
+    p.curve = sm * 2; p.cL = -sm * 2; p.cR = -sm * 2;
+    return p;
+  }
+}

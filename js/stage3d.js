@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Real from './realchar.js';
 
 const CL = window.CL;
 const V3 = THREE.Vector3;
@@ -935,11 +936,41 @@ function seatLayout(count) {
   return out;
 }
 
+// 실사 캐릭터: 파일이 이미 있으면 바로 실사로, 없으면 절차 캐릭터를 먼저 세우고 다 받으면 바꿔 끼운다.
+// ?proc 로 열면 절차 캐릭터만 쓴다(비교·저사양용). 파일을 못 받으면 조용히 절차 캐릭터로 남는다.
+const REAL_ON = !/[?&]proc\b/.test(location.search) && location.protocol !== 'file:';
+const REAL_K = { makeChair: () => makeChair(), get POSES() { return POSES; }, get JOINTS() { return JOINTS; }, fanGeo: n => G.fanBy[n], backMat: () => backMat(), get sphereLo() { return G.sphereLo; } };
+const realFail = new Set();
 function makeChar(actorOrChar, opts) {
   const ch = actorOrChar.char || actorOrChar;
-  const c = new Character(ch, opts);
+  let c = null;
+  if (REAL_ON) {
+    const name = Real.modelFor(ch), src = Real.ready(name);
+    if (src) c = new Real.RealCharacter(src, ch, opts, REAL_K);
+    else if (!realFail.has(name)) Real.load(name).then(upgradeChars, e => { realFail.add(name); console.warn('실사 캐릭터를 못 불러와 기본 캐릭터로 둡니다:', name, e && e.message); });
+  }
+  if (!c) c = new Character(ch, opts);
   c.actor = actorOrChar.char ? actorOrChar : null;
   return c;
+}
+// 받아 둔 모델이 생기면, 아직 절차 캐릭터인 자리를 실사로 바꾼다(위치·바라보기·부채·자세 유지)
+function upgradeChars() {
+  const swap = c => {
+    if (!c || c.real) return c;
+    const src = Real.ready(Real.modelFor(c.ch)); if (!src) return c;
+    const n = new Real.RealCharacter(src, c.ch, c.opts, REAL_K);
+    n.actor = c.actor; n.seat = c.seat;
+    n.root.position.copy(c.root.position); n.root.rotation.copy(c.root.rotation); n.root.visible = c.root.visible;
+    n.lookAt.copy(c.lookAt); n.setFan(c.fanCount || 0); n.setBase(c.base);
+    const parent = c.root.parent; if (parent) { parent.remove(c.root); parent.add(n.root); }
+    n.alignHandles();
+    return n;
+  };
+  ST.chars.forEach((c, k) => ST.chars.set(k, swap(c)));
+  if (ST.dealer) ST.dealer = swap(ST.dealer);
+  if (ST.mine) { const m = swap(ST.mine); if (m !== ST.mine) { m.root.traverse(x => { const two = x.layers.isEnabled(2); x.layers.set(1); if (two) x.layers.enable(2); }); ST.mine = m; } }
+  ST.lobbyNPC = ST.lobbyNPC.map(swap);
+  renderer.shadowMap.needsUpdate = true;
 }
 function placeChar(c, x, z) {
   c.root.position.set(x, 0, z);
