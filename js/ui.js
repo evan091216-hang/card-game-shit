@@ -10,7 +10,7 @@
     { key: 'onecard', name: '원카드', desc: '공격 카드를 숨기고 버티는 심리전', entry: true },
     { key: 'blackjack', name: '블랙잭', desc: '딜러의 표정을 읽는 1대1', entry: false },
     { key: 'holdem', name: '텍사스 홀덤', desc: '블러핑과 베팅의 정석', entry: false },
-    { key: 'hula', name: '훌라', desc: '땡큐 한 장으로 뒤집는 판', entry: true, soon: true },
+    { key: 'hula', name: '훌라', desc: '땡큐 한 장으로 뒤집는 판', entry: true },
   ];
 
   CL.playerChar = function () {
@@ -165,7 +165,7 @@
   const needOf = (info, r) => (info.key === 'blackjack' ? r.bj[0] * 10 : info.key === 'holdem' ? r.holdem.min : r.entry);
   function setup(info) {
     const coins = CL.coins();
-    let roomIdx = 0, players = info.key === 'holdem' ? 6 : 4, jokers = true;
+    let roomIdx = 0, players = info.key === 'holdem' ? 6 : 4, jokers = true, fourSeven = false;
     const render = () => {
       app().innerHTML = `<section class="setup">
         <header class="bar"><button class="btn" id="back">로비</button><h2>${info.name}</h2><span class="coins">${U.fmt(coins)}</span></header>
@@ -180,6 +180,8 @@
           return `<button class="room${i === roomIdx ? ' on' : ''}${coins < need ? ' locked' : ''}" data-i="${i}"><b>${r.name}</b><span>${price}</span><span class="fine">${tiers}${bonus}</span></button>`;
         }).join('')}</div>
         ${info.key === 'holdem' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5, 6].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>` : ''}
+        ${info.key === 'hula' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>
+        <h3>선택 규칙</h3><div class="chips" id="fs"><button class="chip" aria-pressed="${!fourSeven}" data-f="0">기본</button><button class="chip" aria-pressed="${fourSeven}" data-f="1">포세븐 (7 네 장이면 즉시 승리)</button></div>` : ''}
         ${info.key === 'onecard' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>
         <h3>모드</h3><div class="chips" id="jk"><button class="chip" aria-pressed="${jokers}" data-j="1">조커 있음</button><button class="chip" aria-pressed="${!jokers}" data-j="0">조커 없음</button></div>` : ''}
         <div class="setup-actions"><button class="btn" id="howBtn">설명서</button><button class="btn primary big" id="go">입장하기</button></div>
@@ -188,13 +190,14 @@
       $('#howBtn').onclick = () => manual(info.key, () => setup(info));
       app().querySelector('.rooms').addEventListener('click', e => { const b = e.target.closest('.room'); if (!b) return; roomIdx = +b.dataset.i; render(); });
       const pl = $('#pl'); if (pl) pl.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; players = +b.dataset.n; render(); });
+      const fs = $('#fs'); if (fs) fs.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; fourSeven = b.dataset.f === '1'; render(); });
       const jk = $('#jk'); if (jk) jk.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; jokers = b.dataset.j === '1'; render(); });
       $('#go').onclick = async () => {
         const room = CL.ROOMS[roomIdx];
         const need = needOf(info, room);
         if (CL.coins() < need) { toast(`코인이 부족해요 (${U.fmt(need)} 필요)`); return; }
         CL.sound.unlock();
-        CL.games[info.key].start(room, { players, jokers });
+        CL.games[info.key].start(room, { players, jokers, fourSeven });
       };
     };
     render();
@@ -267,7 +270,17 @@
       <p>올인한 사람이 있으면 <b>사이드팟</b>으로 나눠요. 올인한 사람은 자기가 건 만큼까지만 이길 수 있어요. 동점이면 나누고, 남는 칩은 버튼 왼쪽 사람부터 받아요.</p>
       <p><b>심리전</b>: 패를 처음 볼 때, 새 카드가 깔릴 때, 크게 베팅할 때 얼굴에 단서가 스쳐요. AI가 고민하는 시간도 단서예요. 높은 등급일수록 일부러 거짓 표정을 섞고, 마스터는 내 베팅 성향(참여율·레이즈율)을 기억해 대응해요. 쇼다운에서 지면 패를 버려 정보를 숨길 수도 있어요.</p>
       <p>칩을 다 잃으면 다시 사거나 일어나요. 일어나면 남은 칩이 코인으로 돌아와요.</p>`],
-    hula: ['훌라', '<p>다음 단계에서 열려요.</p>'],
+    hula: ['훌라', `<p>52장으로 2~5명이 7장씩 받고 시작해요. <b>손패를 먼저 다 털면</b> 이겨요. 스톱은 없어요.</p>
+      <p>차례마다 <b>더미에서 1장 뽑기 → 등록·붙이기(선택) → 1장 버리기</b> 순서예요. 마지막 1장은 버리면서 끝낼 수 있어요.</p>
+      <table class="rec"><tr><th>등록할 수 있는 조합</th><th>예</th></tr>
+      <tr><td>같은 숫자 3~4장</td><td>8 8 8</td></tr><tr><td>같은 무늬 연속 3장 이상</td><td>♥4 ♥5 ♥6 (A-2-3, Q-K-A 됨, K-A-2 안 됨)</td></tr>
+      <tr><td>7 한 장</td><td>♣7</td></tr></table>
+      <p><b>붙이기</b>: 한 번이라도 등록한 뒤부터 바닥의 모든 조합(남의 것도)에 카드를 붙일 수 있어요. 7 한 장에는 다른 7이나 같은 무늬 6·8을 붙일 수 있어요.</p>
+      <p><b>땡큐</b>: 남이 방금 버린 카드로 바로 조합을 등록할 수 있으면, 내 차례가 아니어도 <b>땡큐!</b>를 눌러 가져와요. 그 카드로 등록하고 1장을 버리면 차례가 나에게서 이어져요. 버린 7은 누구나 땡큐할 수 있으니 조심하세요.</p>
+      <p><b>훌라</b>: 한 번도 등록하지 않은 상태에서 한 차례에 손패를 전부 등록하고 끝내면 훌라예요. 풀만큼 보너스를 더 받아요. <b>포세븐</b>(선택 규칙)을 켜면 7을 네 장 모으는 순간 이겨요.</p>
+      <p>손패 점수: A=1, 2~6·8~10=숫자, J=11, Q=12, K=13, <b>7=14</b>. 한 번도 등록하지 못했으면 2배예요. 더미가 바닥나면 점수가 가장 낮은 사람이 1등이고, 같으면 가장 높은 카드(A>K>…>2, ♠>◆>♥>♣)가 높은 사람이 앞서요.</p>
+      <p>정산: 손패를 털어 이기면 입장료 풀 전부를 가져가요(방 승리 보너스 별도). 더미가 바닥나면 '가장 높은 점수 − 내 점수'에 비례해 나눠요.</p>
+      <p><b>심리전</b>: 누가 버린 카드가 필요한 사람은 얼굴에 티가 나요. 그 표정을 보고 땡큐를 줄 카드를 피하세요. 높은 등급 AI는 일부러 관심 없는 척도 해요. 내 표정 연기도 AI가 기억해서, 자주 속이면 반대로 읽어요.</p>`],
     slot: ['슬롯머신', `<p>릴 3개의 그림을 맞추면 배당을 받아요. 7 세 개는 200배예요.</p><p>코인이 100보다 적으면 하루 한 번 무료 스핀 5번을 받아요(평균 약 3,000코인, 최소 1,000코인 보장). 평소에는 1회 500~2,000코인을 걸 수 있고, 평균 환수율은 92%예요.</p>`],
   };
   function manual(key, back) {

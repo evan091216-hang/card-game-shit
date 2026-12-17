@@ -76,7 +76,19 @@
     }
     function clearActions() { els.actions.onclick = null; els.actions.innerHTML = ''; }
 
-    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions };
+    // 3D 연출 훅: 3D 무대가 있으면 넘기고, 없으면 아무 일도 하지 않는다
+    const st = () => (CL.stage && CL.stage.active ? CL.stage : null);
+    const fx = {
+      deal: (as, k) => st() ? st().deal(as, k) : U.sleep(300),
+      draw: a => st() && st().draw(a),
+      discard: (a, c) => st() && st().discard(a, c),
+      meld: (a, cs) => st() && st().meld(a, cs),
+      thank: (a, c) => st() && st().thank(a, c),
+      play: (a, c) => st() && st().discard(a, c),
+      chips: (a, amt, to) => st() && st().chips(a, amt, to),
+      pose: (a, name) => st() && st().pose(a, name),
+    };
+    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions, fx };
   }
 
   function helpHTML(key) {

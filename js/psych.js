@@ -4,9 +4,8 @@
   const CL = window.CL, U = CL.util, F = window.CardLoungeFaces;
 
   const POKER = F.EXPRESSIONS.poker.p;
-  const EMOJI = [
-    ['poker', '😐'], ['confident', '😏'], ['excited', '😆'], ['sad', '😢'], ['surprised', '😲'], ['nervous', '😰'], ['annoyed', '😠'],
-  ];
+  // 내 표정 연기 버튼은 3개: 무표정 / 자신만만 / 초조
+  const EMOJI = [['poker', '😐'], ['confident', '😏'], ['nervous', '😰']];
   const EMOJI_VAL = { poker: 0, confident: 0.8, excited: 1, sad: -0.8, surprised: 0.3, nervous: -0.7, annoyed: -0.5 };
   const MICRO_VAL = { goodHand: 1, badHand: -1, hiddenShock: 0.6, holdAnger: -0.6, glance: 0.3 };
   const OPPOSITE = { goodHand: 'badHand', badHand: 'goodHand', hiddenShock: 'holdAnger', holdAnger: 'hiddenShock', glance: 'badHand' };
@@ -192,16 +191,43 @@
     return false;
   }
 
+  // 사람의 표정 연기를 AI가 기억한다: 패가 공개될 때(판 끝, 쇼다운) 연기가 진짜였는지 맞춰 보고 믿음을 고친다.
+  // 저장: CL.state.player.readModel = {h: 진짜였던 횟수, f: 속였던 횟수} (판이 바뀌어도 이어진다)
+  function model() {
+    const p = CL.state && CL.state.player;
+    if (!p) return { h: 2, f: 1 };
+    return (p.readModel = p.readModel || { h: 2, f: 1 });
+  }
+  // 사람 연기에 대한 신뢰도 0~1: 0.5보다 낮으면 반대로 읽는다
+  function trust() { const m = model(); return (m.h + 1) / (m.h + m.f + 2); }
+  function learn(h) {
+    const m = model();
+    tellLog.forEach(ev => {
+      if (ev.uid !== h.uid || !ev.emoji || ev.learned) return;
+      ev.learned = true;
+      if (ev.val === 0) return;
+      if (ev.honest) m.h++; else m.f++;
+    });
+    // 오래된 기억은 조금씩 흐려진다
+    const tot = m.h + m.f;
+    if (tot > 40) { m.h *= 40 / tot; m.f *= 40 / tot; }
+    if (CL.save) CL.save();
+  }
+
   // AI가 다른 플레이어의 표정을 읽는다: 관찰력은 보는 확률, 판단력과 등급은 거짓 신호를 알아채는 확률
+  // 사람의 이모지 연기는 지금까지 배운 신뢰도로 가중한다(등급이 높을수록 기억을 잘 쓴다)
   function readTells(reader, target, windowMs) {
     const now = performance.now(); let s = 0, n = 0;
     const seeP = 0.25 + 0.75 * eff(reader, 'observe') / 100;
     const detect = (eff(reader, 'judge') / 100) * [0.25, 0.45, 0.65, 0.85][reader.tier];
+    const useMem = [0.2, 0.5, 0.8, 1][reader.tier];
+    const tw = 2 * trust() - 1;
     for (const ev of tellLog) {
       if (ev.uid !== target.uid || now - ev.t > (windowMs || 7000)) continue;
       if (U.rand() > seeP * Math.min(1, ev.strength * 1.3)) continue;
       let v = ev.val;
-      if (!ev.honest && U.rand() < detect) v = -v;
+      if (ev.emoji) v *= (1 - useMem) + useMem * tw;
+      else if (!ev.honest && U.rand() < detect) v = -v;
       s += v * ev.strength; n++;
     }
     return { score: U.clamp(s, -1, 1), n };
@@ -241,5 +267,5 @@
   function reset(humanViewer) { tellLog = []; viewer = humanViewer || null; }
   function setViewer(h) { viewer = h; }
 
-  CL.Psych = { EMOJI, EMOJI_VAL, makeActor, seatEl, addView, removeView, setMood, playMicro, feel, emoji, readTells, say, line, react, drain, eff, stamFactor, reset, setViewer, updateStamina, think };
+  CL.Psych = { learn, trust, EMOJI, EMOJI_VAL, makeActor, seatEl, addView, removeView, setMood, playMicro, feel, emoji, readTells, say, line, react, drain, eff, stamFactor, reset, setViewer, updateStamina, think };
 })();
