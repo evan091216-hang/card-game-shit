@@ -68,7 +68,12 @@ def build(c):
     for kb in list(keys):
         if kb.name != 'Basis' and TargetService.shapekey_name_to_expression_name(kb.name) not in KEEP and kb.name not in KEEP:
             base.shape_key_remove(kb)
+    # MPFB는 뼈대 바로 아래 자식만 훑는데 눈썹·속눈썹·머리·옷은 몸 아래에 달려 있다.
+    # 잠깐 몸을 뼈대에서 떼어(몸이 맨 위가 되게) 표정 모프를 옮긴 뒤 다시 붙인다.
+    rp, mw = base.parent, base.matrix_world.copy()
+    base.parent = None; base.matrix_world = mw
     FaceService.interpolate_targets(base)
+    base.parent = rp; base.matrix_world = mw
     from bl_ext.user_default.mpfb.services.clothesservice import ClothesService
     for ob in bpy.context.scene.objects:
         if ob.type == 'MESH' and ob != base:
