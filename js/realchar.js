@@ -15,12 +15,22 @@ const _q1 = new Q(), _q2 = new Q(), _q3 = new Q(), _v = new V3(), _v2 = new V3()
 
 // ---------- 모델 고르기: 성별·인종(+나이 느낌)으로 8명 중 하나, 머리색·옷 색은 캐릭터마다 물들인다 ----------
 const MODELS = {
-  남성: { 백인: ['m_vincent', 'm_arthur'], 황인: ['m_kenji'], 흑인: ['m_marcus'] },
-  여성: { 백인: ['f_elena', 'f_grace'], 황인: ['f_mina'], 흑인: ['f_amara'] },
+  남성: { 백인: ['m_vincent', 'm_arthur', 'm_daniel'], 황인: ['m_kenji', 'm_jun', 'm_hiro'], 흑인: ['m_marcus', 'm_kwame'] },
+  여성: { 백인: ['f_elena', 'f_grace', 'f_sofia', 'f_claire'], 황인: ['f_mina', 'f_yuna'], 흑인: ['f_amara', 'f_zola'] },
 };
+// 한 테이블에서 같은 얼굴이 두 번 나오지 않게: 캐릭터마다 정한 모델을 기억하고, 같은 무리에서 안 쓴 얼굴부터 준다
+const assigned = new Map();
+const keyOf = ch => (ch.uid || '') + '|' + (ch.id || 0) + '|' + (ch.name || '');
+export function resetModels() { assigned.clear(); }
 export function modelFor(ch) {
+  const k = keyOf(ch);
+  if (assigned.has(k)) return assigned.get(k);
   const g = MODELS[ch.gender] || MODELS.남성, list = g[ch.race] || g.백인;
-  return list[(ch.id || 0) % list.length];
+  const used = new Set(assigned.values()), start = (ch.id || 0) % list.length;
+  let pick = list[start];
+  for (let i = 0; i < list.length; i++) { const m = list[(start + i) % list.length]; if (!used.has(m)) { pick = m; break; } }
+  assigned.set(k, pick);
+  return pick;
 }
 // 정장 색: 차콜·네이비·블랙·버건디·포레스트·브라운·크림 (라운지 팔레트에 맞춘 차분한 색)
 const SUIT = ['#33363d', '#232c45', '#1b1b1f', '#4d1a22', '#1f3a2b', '#3f3127', '#b9b0a0', '#2c2c34'];
@@ -39,7 +49,8 @@ function texAvg(tex) {
   } catch (e) { /* 그림을 못 읽으면 중간값 */ }
   avgCache.set(tex, v); return v;
 }
-const HAIR_TINT = { 검정: '#3a3330', 파랑: '#5d6f9c', 노랑: '#f2d08a', 빨강: '#c0583e' };
+// 2D 머리색을 실제 사람 머리색으로: 파랑 → 짙은 애쉬, 빨강 → 적갈색(오번), 노랑 → 금발
+const HAIR_TINT = { 검정: '#3a3330', 파랑: '#6b6e78', 노랑: '#e8cf9c', 빨강: '#b07258' };
 
 // ---------- 불러오기 (한 모델은 한 번만 받고, 자리마다 뼈대째 복제) ----------
 const cache = new Map(), scenes = new Map();
@@ -52,6 +63,25 @@ export function load(name) {
   return cache.get(name);
 }
 export function ready(name) { return scenes.get(name) || null; }
+// 모공 결: 작은 높이 잡음을 노멀로 바꿔 몸 UV 위에 촘촘히 반복한다 (한 번 만들어 모두 공유)
+let poreT = null;
+function poreTex() {
+  if (poreT) return poreT;
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d'), img = g.createImageData(N, N), h = new Float32Array(N * N);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < N * N; i++) h[i] = rnd();
+  // 두 번 흐리게 해서 모공 크기의 덩어리로
+  for (let pass = 0; pass < 2; pass++) { const t = h.slice(); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a += t[((y + dy + N) % N) * N + (x + dx + N) % N]; h[y * N + x] = a / 9; } }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x];
+    const nx = -dx * 6, ny = -dy * 6, l = Math.hypot(nx, ny, 1), i = (y * N + x) * 4;
+    img.data[i] = (nx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  poreT = new THREE.CanvasTexture(c); poreT.wrapS = poreT.wrapT = THREE.RepeatWrapping; poreT.repeat.set(36, 36);
+  return poreT;
+}
 function prepare(scene) {
   scene.traverse(o => {
     if (!o.isMesh) return;
@@ -64,7 +94,14 @@ function prepare(scene) {
     if (cut) { m.transparent = true; m.alphaTest = hair ? 0.1 : 0.04; m.depthWrite = hair; o.renderOrder = hair ? 2 : 3; }
     m.roughness = /body/.test(n) ? 0.62 : (cut ? 0.55 : 0.8); m.metalness = 0;
     // 피부: 흰색 그대로면 조명 아래 하얗게 뜬다. 살짝 눌러서 혈색을 남긴다
-    if (/body/.test(n)) { m.color.set('#d9c8bc'); }
+    if (/body/.test(n)) {
+      // 피부: 매끈한 플라스틱처럼 보이지 않게 — 잔 모공 결(타일 노멀)과 붉은 기 도는 산란 느낌(sheen)을 더한다
+      const pm = new THREE.MeshPhysicalMaterial({ name: m.name, map: m.map, color: '#d9c8bc', roughness: 0.58, metalness: 0,
+        sheen: 0.22, sheenColor: new THREE.Color('#e8a492'), sheenRoughness: 0.55, normalMap: poreTex(), normalScale: new THREE.Vector2(0.22, 0.22) });
+      o.material = pm; m.dispose();
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      return;
+    }
     if (/low-poly|eye$/.test(n)) { m.color.set('#e6e0da'); m.roughness = 0.25; }
     o.castShadow = !cut; o.receiveShadow = true; o.frustumCulled = false;
   });
@@ -117,6 +154,8 @@ function faceWeights(p, talk) {
   s('mouthStretchLeft', wide * 0.5); s('mouthStretchRight', wide * 0.5);
   s('mouthPressLeft', -wide * 0.7); s('mouthPressRight', -wide * 0.7);
   s('mouthShrugUpper', pos(-smileL - smileR) * 0.3);
+  // 기본 얼굴은 입술이 살짝 벌어져 멍해 보인다: 말하지 않고 입을 벌리지 않을 때는 입술을 가볍게 다문다
+  if (!talk && (p.mOpen || 0) < 1) { const c = 0.22 * (1 - (p.mOpen || 0)); W[MI.mouthPressLeft] = Math.max(W[MI.mouthPressLeft], c); W[MI.mouthPressRight] = Math.max(W[MI.mouthPressRight], c); W[MI.mouthRollLower] = Math.max(W[MI.mouthRollLower], c * 0.6); }
   s('noseSneerLeft', p.vein * 0.45 + pos(p.bRi) / 20); s('noseSneerRight', p.vein * 0.45 + pos(p.bLi) / 20);
   if (p.wobble) { const w = Math.sin(performance.now() * 0.05) * 0.15 * p.wobble; s('mouthLeft', w); s('mouthRight', -w); }
   return W;
@@ -145,7 +184,8 @@ export class RealCharacter {
       };
       const n = o.material.name.toLowerCase();
       if (/hair|short|long|bob|braid|ponytail|afro/.test(n) && !/eyebrow|eyelash/.test(n)) {
-        if (ch.hair === '대머리') o.visible = false; else if (HAIR_TINT[ch.hair]) o.material.color.set(HAIR_TINT[ch.hair]);
+        if (ch.hair === '대머리' && ch.gender !== '여성') o.visible = false; // 실사 여성 민머리는 어색해서 머리는 남긴다
+        else if (ch.hair === '대머리') { /* 머리 그대로 */ } else if (HAIR_TINT[ch.hair]) o.material.color.set(HAIR_TINT[ch.hair]);
       }
       if (/suit|casual|elegant|work|sport/.test(n)) {
         // Blender의 색 섞기 노드는 glTF로 안 넘어온다: 여기서 라운지 팔레트 색을 입힌다.
@@ -154,6 +194,21 @@ export class RealCharacter {
         const avg = texAvg(o.material.map);
         o.material.color.setRGB(Math.min(1.6, want.r / avg), Math.min(1.6, want.g / avg), Math.min(1.6, want.b / avg));
         o.material.roughness = 0.72; o.material.sheen = 0;
+        // 여성 정장 그림은 붉은 세로줄 블라우스라 잠옷처럼 보인다: 색을 빼고 명암 대비를 30%로 줄여 단색 원단처럼
+        if (/female_elegant/.test(n)) {
+          const A = avg.toFixed(4);
+          o.material.roughness = 0.5;
+          o.material.onBeforeCompile = sh => {
+            sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+              #ifdef USE_MAP
+                vec4 sdc = texture2D( map, vMapUv );
+                float lum = dot( sdc.rgb, vec3( 0.3, 0.59, 0.11 ) );
+                sdc.rgb = vec3( mix( ${A}, lum, 0.3 ) );
+                diffuseColor *= sdc;
+              #endif`);
+          };
+          o.material.customProgramCacheKey = () => 'fsuit' + A;
+        }
       }
       if (/shoes/.test(n)) o.material.color.set('#3a3430');
       o.layers.enable(2);

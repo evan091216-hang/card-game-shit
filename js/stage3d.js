@@ -985,6 +985,7 @@ function clearChars() {
   ST.chars.clear();
   if (ST.mine) { disposeChar(ST.mine); ST.mine = null; }
   if (ST.dealer) { disposeChar(ST.dealer); ST.dealer = null; }
+  Real.resetModels();
 }
 function disposeChar(c) { if (c.root.parent) c.root.parent.remove(c.root); }
 
