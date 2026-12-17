@@ -50,8 +50,7 @@ def build(c):
     base.name = c['name']
     HumanService.set_character_skin(asset('skins', c['skin'], '.mhmat'), base, skin_type='GAMEENGINE')
     add = lambda path, kind, **kw: HumanService.add_mhclo_asset(path, base, asset_type=kind, subdiv_levels=0, material_type='MAKESKIN', **kw)
-    eye_mat = os.path.join(D, 'eyes', 'materials', c.get('eyes', 'brown') + '.mhmat')
-    add(asset('eyes', 'low-poly'), 'Eyes', alternative_materials={'1cc97a30-85a1-42e6-a9f7-b3e753732baa': eye_mat})
+    add(asset('eyes', 'low-poly'), 'Eyes')
     add(asset('eyebrows', c.get('brows', 'eyebrow001')), 'Eyebrows')
     add(first('eyelashes'), 'Eyelashes')
     add(first('teeth'), 'Teeth')
@@ -82,6 +81,17 @@ def build(c):
     print('BASEKEYS', [k.name for k in base.data.shape_keys.key_blocks][:6], len(base.data.shape_keys.key_blocks))
     ExportService.bake_modifiers_remove_helpers(base, bake_masks=True, bake_subdiv=False, remove_helpers=True, also_proxy=False)
     return base, rig
+
+
+def eye_color(c):
+    # 눈 재질은 기본 갈색 그림을 쓴다: 그림 파일만 원하는 색으로 바꿔 끼운다
+    want = c.get('eyes', 'brown')
+    path = os.path.join(D, 'eyes', 'materials', want + '_eye.png')
+    if want == 'brown' or not os.path.exists(path):
+        return
+    for img in bpy.data.images:
+        if 'brown_eye' in img.name:
+            img.filepath = path; img.reload(); img.name = want + '_eye'
 
 
 def tint(c):
@@ -160,6 +170,7 @@ for c in CFG['characters']:
     base, rig = build(c)
     if DRY:
         continue
+    eye_color(c)
     tint(c)
     shrink_textures(CFG.get('texture', 1024))
     stats = {'name': c['name'], 'objects': [], 'morphs': len(base.data.shape_keys.key_blocks) - 1 if base.data.shape_keys else 0}
