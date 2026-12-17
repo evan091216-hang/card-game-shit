@@ -49,7 +49,8 @@ def build(c):
     base.name = c['name']
     HumanService.set_character_skin(asset('skins', c['skin'], '.mhmat'), base, skin_type='GAMEENGINE')
     add = lambda path, kind, **kw: HumanService.add_mhclo_asset(path, base, asset_type=kind, subdiv_levels=0, material_type='MAKESKIN', **kw)
-    add(asset('eyes', 'low-poly'), 'Eyes')
+    eye_mat = os.path.join(D, 'eyes', 'materials', c.get('eyes', 'brown') + '.mhmat')
+    add(asset('eyes', 'low-poly'), 'Eyes', alternative_materials={'1cc97a30-85a1-42e6-a9f7-b3e753732baa': eye_mat})
     add(asset('eyebrows', c.get('brows', 'eyebrow001')), 'Eyebrows')
     add(first('eyelashes'), 'Eyelashes')
     add(first('teeth'), 'Teeth')
@@ -128,10 +129,11 @@ def preview(c, path):
 
 
 def export(base, rig, path):
+    # 장면에는 이 캐릭터 하나만 있다: 뼈대와 모든 메시(몸·눈·눈썹·속눈썹·이·혀·머리카락·옷)를 함께 내보낸다
     bpy.ops.object.select_all(action='DESELECT')
-    rig.select_set(True)
-    for ob in ObjectService.get_list_of_children(rig):
-        ob.select_set(True)
+    for ob in bpy.context.scene.objects:
+        if ob.type in ('MESH', 'ARMATURE'):
+            ob.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=False,
                               export_morph=True, export_morph_normal=False, export_skins=True, export_animations=False,
@@ -147,7 +149,7 @@ for c in CFG['characters']:
     tint(c)
     shrink_textures(CFG.get('texture', 1024))
     stats = {'name': c['name'], 'objects': [], 'morphs': len(base.data.shape_keys.key_blocks) - 1 if base.data.shape_keys else 0}
-    for ob in [base] + list(ObjectService.get_list_of_children(rig)):
+    for ob in bpy.context.scene.objects:
         if ob.type == 'MESH':
             stats['objects'].append([ob.name, len(ob.data.polygons), len(ob.data.vertices), [s.material.name for s in ob.material_slots if s.material]])
     stats['bones'] = len(rig.data.bones)

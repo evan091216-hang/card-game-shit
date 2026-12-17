@@ -2,7 +2,21 @@
  "texture": 1024,
  "preview": true,
  "characters": [
-  {"name": "test_m", "gender": 1.0, "age": 0.55, "muscle": 0.55, "weight": 0.5, "race": {"caucasian": 0.9, "asian": 0.05, "african": 0.05},
-   "skin": "middleage_caucasian_male", "hair": "short02", "brows": "eyebrow002", "clothes": ["male_elegantsuit01", "shoes02"]}
+  {"name": "m_vincent", "gender": 1.0, "age": 0.62, "muscle": 0.55, "weight": 0.55, "height": 0.55, "race": {"caucasian": 0.9, "asian": 0.05, "african": 0.05},
+   "skin": "middleage_caucasian_male", "eyes": "grey", "hair": "short02", "brows": "eyebrow002", "clothes": ["male_elegantsuit01"], "colors": {"elegantsuit": [0.32, 0.32, 0.36]}},
+  {"name": "m_kenji", "gender": 1.0, "age": 0.45, "muscle": 0.5, "weight": 0.45, "height": 0.45, "race": {"caucasian": 0.05, "asian": 0.9, "african": 0.05},
+   "skin": "young_asian_male", "eyes": "brown", "hair": "short04", "brows": "eyebrow004", "clothes": ["male_casualsuit04"], "colors": {"casualsuit": [0.55, 0.6, 0.7]}},
+  {"name": "m_marcus", "gender": 1.0, "age": 0.5, "muscle": 0.7, "weight": 0.6, "height": 0.6, "race": {"caucasian": 0.05, "asian": 0.05, "african": 0.9},
+   "skin": "middleage_african_male", "eyes": "brown", "hair": "short01", "brows": "eyebrow006", "clothes": ["male_elegantsuit01"], "colors": {"elegantsuit": [0.55, 0.35, 0.3]}},
+  {"name": "m_arthur", "gender": 1.0, "age": 0.88, "muscle": 0.4, "weight": 0.6, "height": 0.5, "race": {"caucasian": 0.95, "asian": 0.03, "african": 0.02},
+   "skin": "old_caucasian_male", "eyes": "lightblue", "hair": "short03", "brows": "eyebrow008", "clothes": ["male_casualsuit02"], "colors": {"casualsuit": [0.5, 0.42, 0.35]}},
+  {"name": "f_elena", "gender": 0.0, "age": 0.45, "muscle": 0.45, "weight": 0.45, "height": 0.5, "race": {"caucasian": 0.9, "asian": 0.05, "african": 0.05},
+   "skin": "young_caucasian_female", "eyes": "green", "hair": "long01", "brows": "eyebrow010", "clothes": ["female_elegantsuit01"], "colors": {"elegantsuit": [0.45, 0.12, 0.16]}},
+  {"name": "f_mina", "gender": 0.0, "age": 0.4, "muscle": 0.45, "weight": 0.4, "height": 0.42, "race": {"caucasian": 0.05, "asian": 0.9, "african": 0.05},
+   "skin": "young_asian_female", "eyes": "brown", "hair": "bob02", "brows": "eyebrow011", "clothes": ["female_casualsuit01"], "colors": {"casualsuit": [0.85, 0.82, 0.78]}},
+  {"name": "f_amara", "gender": 0.0, "age": 0.5, "muscle": 0.5, "weight": 0.5, "height": 0.55, "race": {"caucasian": 0.05, "asian": 0.05, "african": 0.9},
+   "skin": "middleage_african_female", "eyes": "brownlight", "hair": "afro01", "brows": "eyebrow012", "clothes": ["female_elegantsuit01"], "colors": {"elegantsuit": [0.12, 0.3, 0.26]}},
+  {"name": "f_grace", "gender": 0.0, "age": 0.85, "muscle": 0.4, "weight": 0.55, "height": 0.45, "race": {"caucasian": 0.9, "asian": 0.05, "african": 0.05},
+   "skin": "old_caucasian_female", "eyes": "blue", "hair": "bob01", "brows": "eyebrow009", "clothes": ["female_casualsuit02"], "colors": {"casualsuit": [0.35, 0.3, 0.45]}}
  ]
 }
