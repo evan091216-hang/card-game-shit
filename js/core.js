@@ -89,7 +89,7 @@
       v: 1, created: Date.now(), lastSeen: Date.now(),
       player: null,
       ai: CL.roster.map(() => ({ coins: CL.SEED_MONEY, played: 0, wins: 0 })),
-      settings: { sound: true, bgm: true, vibe: true, speed: 1 },
+      settings: { sound: true, voice: true, bgm: true, vibe: true, speed: 1 },
       news: [],
     };
   }
@@ -107,7 +107,7 @@
     let s = null;
     try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch (e) { s = null; }
     if (!s || s.v !== 1 || !Array.isArray(s.ai) || s.ai.length !== CL.roster.length) s = freshState();
-    s.settings = Object.assign({ sound: true, bgm: true, vibe: true, speed: 1 }, s.settings || {});
+    s.settings = Object.assign({ sound: true, voice: true, bgm: true, vibe: true, speed: 1 }, s.settings || {});
     CL.state = s;
     return s;
   };

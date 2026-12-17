@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>카드 라운지</title>
 <meta name="claude:search" content="원카드, 블랙잭, 텍사스 홀덤, 슬롯머신을 AI 캐릭터들과 즐기는 웹 카드게임입니다. 상대 얼굴에 스치는 미세 표정을 읽고 이모지로 내 표정을 바꾸는 심리전이 핵심이며, 코인으로 랭킹을 겨룹니다. 어두운 녹색 카지노 테이블 화면에 만화풍 캐릭터가 둘러앉아 있습니다. 훌라는 다음 단계에서 열립니다.">
-<meta name="theme-color" content="#0a3323">
+<meta name="theme-color" content="#08070b">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -25,6 +25,20 @@
 <script src="js/games/holdem.js"></script>
 <script src="js/games/hula-engine.js"></script>
 <script src="js/games/hula.js"></script>
-<script>CL.sheets.init().then(() => CL.ui.boot());</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+// 3D 무대를 먼저 띄우고(실패하면 이유를 보여 준다) 게임을 시작한다
+const start = () => CL.sheets.init().then(() => CL.ui.boot());
+const timeout = ms => new Promise((_, rej) => setTimeout(() => rej(new Error('3D 엔진(Three.js)을 ' + ms / 1000 + '초 안에 불러오지 못했어요.')), ms));
+try {
+  if (new URLSearchParams(location.search).has('2d')) throw Object.assign(new Error('2D'), { skip: true });
+  const m = await Promise.race([import('./js/stage3d.js'), timeout(15000)]);
+  m.default.init();
+  start();
+} catch (e) {
+  if (e && e.skip) start();
+  else { console.warn('3D 초기화 실패:', e); CL.ui.bootError(e, start); }
+}
+</script>
 </body>
 </html>

@@ -53,7 +53,7 @@
     const dealer = CL.Psych.makeActor({ kind: 'dealer', char: CL.dealerChar, nick: '딜러', tier: room.tier, stats: dStats, pers: { aggr: .5, bluff: .6, talk: .7 } });
     CL.Psych.reset(human);
     let liveTrue = 0;
-    const T = CL.table.build({
+    const T = CL.table.build({ game: 'blackjack',
       title: `블랙잭 · ${room.name}`, room, opps: [], dealer, me: human, help: 'blackjack', trueVal: () => liveTrue,
       onLeave: async () => {
         if (inHand) {
@@ -86,6 +86,7 @@
 
     const center = T.els.center;
     function render(dCards, hideHole, pHands, active) {
+      T.fx.bj(dCards, hideHole, pHands);
       const dv = handValue(hideHole ? [dCards[0]] : dCards);
       center.innerHTML = `<div class="bj-dealer"><div class="cards">${dCards.map((c, i) => i === 1 && hideHole ? C.backSVG() : C.cardSVG(c)).join('')}</div>
         <div class="total">${dCards.length ? (hideHole ? `딜러 ${dv.total}+?` : `딜러 ${dv.total}`) : ''}</div></div>
@@ -110,6 +111,7 @@
       const choice = await T.ask(steps.map(v => ({ label: U.fmt(v), value: v, primary: v === lastBet })).concat([{ label: '일어나기', value: 'leave', cls: 'ghost' }]));
       if (choice === 'leave') { await finish(); return CL.ui.lobby(); }
       const bet = choice; lastBet = bet; chips -= bet; showMoney(); CL.sound.chip(); inHand = true;
+      T.fx.clear(); T.fx.chips(null, bet);
       hands++;
       const progress = Math.min(1, hands / 30);
       CL.Psych.drain(human, 0.6 + 1.5 * bet / Math.max(bet, chips + bet), progress);
@@ -125,7 +127,7 @@
 
       // 딜러가 뒷면 카드를 확인한다 → 표정에 단서가 스칠 수 있다
       T.log('딜러가 뒷면 카드를 확인해요…');
-      CL.Psych.playMicro(dealer, 'glance', 0.5, 420);
+      CL.Psych.playMicro(dealer, 'glance', 0.5, 420); T.fx.pose(dealer, 'peek');
       await U.sleep(520);
       const dTot = handValue(dCards).total;
       const dVal = dTot >= 17 ? 1 : dTot >= 12 ? -1 : 0;
@@ -211,7 +213,7 @@
       else if (net > 0) CL.Psych.line(dealer, 'dealerLose', true);
       else if (net < 0) { CL.Psych.line(dealer, 'dealerWin', true); if (U.rand() < 0.5) CL.Psych.setMood(dealer, 'confident', 1500); }
       else CL.Psych.line(dealer, 'dealerPush', true);
-      if (net > 0) { CL.sound.win(); CL.Psych.setMood(human, 'excited', 1500); } else if (net < 0) CL.sound.lose();
+      if (net > 0) { CL.sound.win(); CL.Psych.setMood(human, 'excited', 1500); T.fx.chips(dealer, net, human); } else if (net < 0) { CL.sound.lose(); T.fx.chips(null, 0, dealer); }
       T.log(net > 0 ? `+${U.fmt(net)}칩` : net < 0 ? `${U.fmt(net)}칩` : '본전이에요.');
       liveTrue = 0; inHand = false;
       await U.sleep(1300);

@@ -57,7 +57,8 @@
       `<div class="info"></div><div class="stam" title="체력"><i></i></div>`;
     a.bubbleEl = el.querySelector('.bubble');
     a.stamEl = el.querySelector('.stam i');
-    addView(a, el.querySelector('.face'));
+    // 3D 무대에서는 얼굴을 3D로 그리므로 SVG 얼굴을 붙이지 않는다
+    if (!opts.noView) addView(a, el.querySelector('.face'));
     updateStamina(a);
     return el;
   }
@@ -78,6 +79,32 @@
     if (t < 0.6) return 1;
     return 1 - s((t - 0.6) / 0.4);
   }
+  // 이 순간 얼굴에 보이는 표정 수치: 기본 표정으로 부드럽게 옮겨 가고, 미세 표정과 깜빡임을 더한다.
+  // 2D 얼굴(SVG)과 3D 무대가 같은 값을 쓴다. 같은 시각에 여러 번 불러도 한 번만 계산한다
+  function frameParams(a, now) {
+    if (a._pt === now) return a._p;
+    if (a.revertAt && now > a.revertAt) { a.target = Object.assign({}, POKER); a.revertAt = 0; a.moodKey = null; if (hook('onMood')) CL.stage.onMood(a, null); }
+    const dt = a._pt ? Math.min(200, now - a._pt) : 30;
+    a._pt = now;
+    a.shown = F.lerpParams(a.shown, a.target, 1 - Math.pow(0.78, dt / 30));
+    let p = a.shown;
+    if (a.micro) {
+      const t = (now - a.micro.t0) / a.micro.dur;
+      if (t >= 1) a.micro = null;
+      else {
+        let k = a.micro.strength;
+        if (a.kind !== 'human' && viewer) k *= 0.35 + 0.65 * eff(viewer, 'observe') / 100;
+        if (k > 0.12) p = F.addDelta(p, F.MICRO[a.micro.key].d, envelope(t) * k);
+      }
+    }
+    if (now > a.nextBlink) { a.blinkT0 = now; a.nextBlink = now + 2200 + Math.random() * 3800; }
+    const bt = (now - a.blinkT0) / 150;
+    if (bt >= 0 && bt <= 1) p = Object.assign({}, p, { open: p.open * Math.abs(1 - 2 * bt) });
+    a._p = p;
+    return p;
+  }
+  const hook = k => CL.stage && CL.stage.active && CL.stage[k];
+
   function loop(now) {
     raf = 0;
     if (now - lastFrame < 30) { ensureLoop(); return; }
@@ -86,21 +113,7 @@
     actors.forEach(a => {
       if (!a.views.length || !a.views.some(v => v.isConnected)) { if (!a.views.some(v => v.isConnected)) actors.delete(a); return; }
       any = true;
-      if (a.revertAt && now > a.revertAt) { a.target = Object.assign({}, POKER); a.revertAt = 0; a.moodKey = null; }
-      a.shown = F.lerpParams(a.shown, a.target, 0.22);
-      let p = a.shown;
-      if (a.micro) {
-        const t = (now - a.micro.t0) / a.micro.dur;
-        if (t >= 1) a.micro = null;
-        else {
-          let k = a.micro.strength;
-          if (a.kind !== 'human' && viewer) k *= 0.35 + 0.65 * eff(viewer, 'observe') / 100;
-          if (k > 0.12) p = F.addDelta(p, F.MICRO[a.micro.key].d, envelope(t) * k);
-        }
-      }
-      if (now > a.nextBlink) { a.blinkT0 = now; a.nextBlink = now + 2200 + Math.random() * 3800; }
-      const bt = (now - a.blinkT0) / 150;
-      if (bt >= 0 && bt <= 1) p = Object.assign({}, p, { open: p.open * Math.abs(1 - 2 * bt) });
+      const p = frameParams(a, now);
       if (CL.sheets && CL.sheets.ready(a.char)) { sheetFrame(a, now); return; }
       const svg = F.renderFace(a.char, p);
       const key = svg.replace(/f\d+_/g, '');
@@ -137,7 +150,7 @@
       S.update(v._sv, { base, micro, microOp, blink });
     });
   }
-  function think(a, on) { a.thinking = !!on; ensureLoop(); }
+  function think(a, on) { a.thinking = !!on; ensureLoop(); if (hook('onThink')) CL.stage.onThink(a, !!on); }
 
   // ---------- 표정 ----------
   function setMood(a, key, holdMs) {
@@ -145,6 +158,7 @@
     a.moodKey = key === 'poker' ? null : key;
     a.revertAt = holdMs === 0 ? 0 : performance.now() + (holdMs || 2600);
     ensureLoop();
+    if (hook('onMood')) CL.stage.onMood(a, a.moodKey, holdMs);
   }
   function playMicro(a, key, strength, dur) {
     a.micro = { key, strength: U.clamp(strength, 0, 1), dur: dur || 350, t0: performance.now() };
@@ -235,6 +249,8 @@
 
   // ---------- 말풍선 ----------
   function say(a, text, ms) {
+    if (hook('onSay')) CL.stage.onSay(a, text);
+    if (CL.voice) CL.voice.say(a, text);
     if (!a.bubbleEl) return;
     a.bubbleEl.textContent = text; a.bubbleEl.hidden = false;
     clearTimeout(a.bubbleTimer);
@@ -267,5 +283,5 @@
   function reset(humanViewer) { tellLog = []; viewer = humanViewer || null; }
   function setViewer(h) { viewer = h; }
 
-  CL.Psych = { learn, trust, EMOJI, EMOJI_VAL, makeActor, seatEl, addView, removeView, setMood, playMicro, feel, emoji, readTells, say, line, react, drain, eff, stamFactor, reset, setViewer, updateStamina, think };
+  CL.Psych = { frameParams, learn, trust, EMOJI, EMOJI_VAL, makeActor, seatEl, addView, removeView, setMood, playMicro, feel, emoji, readTells, say, line, react, drain, eff, stamFactor, reset, setViewer, updateStamina, think };
 })();

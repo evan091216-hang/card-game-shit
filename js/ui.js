@@ -52,6 +52,7 @@
   function title() {
     const av = { race: '황인', glasses: '미착용', gender: '남성', hair: '검정', style: 0, face: 0, outfitType: 2, colorIdx: 5, accentIdx: 1 };
     const opt = (id, label, arr, val) => `<label class="field"><span>${label}</span><select id="${id}">${arr.map((v, i) => `<option value="${typeof v === 'string' ? v : i}"${(typeof v === 'string' ? v : i) == val ? ' selected' : ''}>${typeof v === 'string' ? v : v[0]}</option>`).join('')}</select></label>`;
+    if (stage()) stage().lobby();
     app().innerHTML = `<section class="title-screen">
       <h1>카드 라운지</h1>
       <p class="sub">원카드 · 블랙잭 · 홀덤 · 훌라. 상대의 표정을 읽는 카드 심리전.</p>
@@ -110,8 +111,10 @@
   }
 
   // ---------- 로비 ----------
+  const stage = () => (CL.stage && CL.stage.active ? CL.stage : null);
   function lobby() {
     CL.Psych.reset();
+    if (stage()) stage().lobby();
     const p = CL.state.player, st = CL.playerStamina();
     const rank = CL.myRank();
     app().innerHTML = `<section class="lobby">
@@ -167,6 +170,7 @@
     const coins = CL.coins();
     let roomIdx = 0, players = info.key === 'holdem' ? 6 : 4, jokers = true, fourSeven = false;
     const render = () => {
+      if (stage()) stage().setup(info.key, CL.ROOMS[roomIdx].tier);
       app().innerHTML = `<section class="setup">
         <header class="bar"><button class="btn" id="back">로비</button><h2>${info.name}</h2><span class="coins">${U.fmt(coins)}</span></header>
         <h3>테이블 고르기</h3>
@@ -306,6 +310,7 @@
     app().innerHTML = `<section class="page">
       <header class="bar"><button class="btn" id="back">로비</button><h2>설정</h2><span></span></header>
       <label class="switch"><input type="checkbox" id="sSound" ${s.sound ? 'checked' : ''}> 효과음</label>
+      <label class="switch"><input type="checkbox" id="sVoice" ${s.voice !== false ? 'checked' : ''}> 캐릭터 목소리</label>
       <label class="switch"><input type="checkbox" id="sBgm" ${s.bgm ? 'checked' : ''}> 배경음악</label>
       <label class="switch"><input type="checkbox" id="sVibe" ${s.vibe ? 'checked' : ''}> 진동</label>
       <label class="field"><span>진행 속도</span><select id="sSpeed"><option value="1.5">느리게</option><option value="1">보통</option><option value="0.6">빠르게</option></select></label>
@@ -320,6 +325,7 @@
     $('#sSpeed').value = String(s.speed);
     $('#back').onclick = lobby;
     $('#sSound').onchange = e => { s.sound = e.target.checked; CL.save(); };
+    $('#sVoice').onchange = e => { s.voice = e.target.checked; CL.save(); };
     $('#sBgm').onchange = e => { s.bgm = e.target.checked; CL.save(); CL.sound.bgm(s.bgm); };
     $('#sVibe').onchange = e => { s.vibe = e.target.checked; CL.save(); };
     $('#sSpeed').onchange = e => { s.speed = +e.target.value; CL.save(); };
@@ -351,6 +357,25 @@
     return modal(html, o.buttons || [{ label: '로비로', value: 'lobby' }, { label: '한 판 더', value: 'again', primary: true }]);
   }
 
+  // ---------- 그래픽 초기화 실패 ----------
+  // Three.js를 못 불러왔거나 WebGL2를 못 쓰면 이유를 보여 주고, 2D 화면으로 계속할 수 있게 한다
+  function bootError(err, cont) {
+    const msg = String(err && err.message || err);
+    const net = /fetch|import|module|load|불러오지|Failed/i.test(msg);
+    document.getElementById('app').innerHTML = `<section class="page boot-error">
+      <h1>카드 라운지</h1>
+      <h2>3D 그래픽을 시작하지 못했어요</h2>
+      <p class="err">${U.esc(msg)}</p>
+      <ul class="fine">${net ? '<li>3D 엔진(Three.js)을 인터넷(cdn.jsdelivr.net)에서 불러와요. 인터넷 연결을 확인하고 다시 시도해 주세요.</li>' : ''}
+        <li>기기나 브라우저가 WebGL2를 지원해야 해요. 최신 Chrome·Safari·Edge·Firefox를 권해요.</li>
+        <li>저전력 모드나 하드웨어 가속 끄기 설정이 켜져 있으면 3D가 막힐 수 있어요.</li></ul>
+      <button class="btn primary big wide" id="beRetry">다시 시도</button>
+      <button class="btn wide" id="be2d">2D 화면으로 계속하기</button>
+    </section>`;
+    $('#beRetry').onclick = () => location.reload();
+    $('#be2d').onclick = () => cont();
+  }
+
   // ---------- 시작 ----------
   function boot() {
     CL.load();
@@ -360,5 +385,5 @@
     setInterval(() => CL.save(), 15000);
   }
 
-  CL.ui = { manualHTML: k => MANUALS[k] ? `<h2>${MANUALS[k][0]}</h2>${MANUALS[k][1]}` : '', toast, modal, lobby, setup, title, ranking, stats, manual, settings, result, faceHTML, stamBar, boot, GAME_LIST };
+  CL.ui = { bootError, manualHTML: k => MANUALS[k] ? `<h2>${MANUALS[k][0]}</h2>${MANUALS[k][1]}` : '', toast, modal, lobby, setup, title, ranking, stats, manual, settings, result, faceHTML, stamBar, boot, GAME_LIST };
 })();

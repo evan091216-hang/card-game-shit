@@ -6,15 +6,20 @@
   // o: {title, room, opps:[actor], me: actor|null, dealer: actor|null, trueVal: ()=>number, onLeave: async ()=>bool}
   function build(o) {
     const app = document.getElementById('app');
-    app.innerHTML = `<section class="table-screen">
+    const three = !!(CL.stage && CL.stage.active);
+    const emo = CL.Psych.EMOJI.map(([k, e]) => `<button class="emo" data-k="${k}" aria-label="${window.CardLoungeFaces.EXPRESSIONS[k].label}"><span>${e}</span><small>${window.CardLoungeFaces.EXPRESSIONS[k].label}</small></button>`).join('');
+    app.innerHTML = `<section class="table-screen${three ? ' three' : ''}">
       <header class="tbar"><button class="btn sm" id="tLeave">나가기</button><span class="t-title">${U.esc(o.title)}</span><span class="t-money" id="tMoney"></span><button class="btn sm" id="tHelp" aria-label="설명서">?</button></header>
-      <div class="opps" id="tOpps"></div>
-      <div class="focus" id="tFocus"><div class="focus-face"></div><div class="focus-label"></div></div>
+      <div class="stage-area">
+        <div class="opps" id="tOpps"></div>
+        <div class="focus" id="tFocus"><div class="focus-face"></div><div class="focus-label"></div></div>
+      </div>
       <div class="center" id="tCenter"></div>
       <div class="tlog" id="tLog" aria-live="polite"></div>
       <div class="me-row">
         <div class="me-seat" id="tMe"></div>
-        <div class="emojis" id="tEmoji">${CL.Psych.EMOJI.map(([k, e]) => `<button class="emo" data-k="${k}" aria-label="${window.CardLoungeFaces.EXPRESSIONS[k].label}">${e}</button>`).join('')}</div>
+        <div class="emojis" id="tEmoji">${emo}</div>
+        <div class="trust" id="tTrust" title="AI가 내 표정 연기를 믿는 정도"></div>
       </div>
       <div class="hand" id="tHand"></div>
       <div class="actions" id="tActions"></div>
@@ -25,20 +30,26 @@
       actions: app.querySelector('#tActions'), money: app.querySelector('#tMoney'), emoji: app.querySelector('#tEmoji'),
     };
     const seats = new Map();
-    (o.opps || []).forEach(a => { const el = CL.Psych.seatEl(a); els.opps.appendChild(el); seats.set(a.uid, el); });
-    if (o.dealer) { const el = CL.Psych.seatEl(o.dealer, { cls: 'dealer' }); els.opps.appendChild(el); seats.set(o.dealer.uid, el); }
-    if (o.me) { const el = CL.Psych.seatEl(o.me, { cls: 'mine', noName: true }); els.me.appendChild(el); seats.set(o.me.uid, el); }
-    else els.emoji.hidden = true;
+    const sopt = extra => Object.assign({ noView: three }, extra || {});
+    (o.opps || []).forEach(a => { const el = CL.Psych.seatEl(a, sopt()); els.opps.appendChild(el); seats.set(a.uid, el); });
+    if (o.dealer) { const el = CL.Psych.seatEl(o.dealer, sopt({ cls: 'dealer' })); els.opps.appendChild(el); seats.set(o.dealer.uid, el); }
+    if (o.me) { const el = CL.Psych.seatEl(o.me, sopt({ cls: 'mine', noName: true })); els.me.appendChild(el); seats.set(o.me.uid, el); }
+    else { els.emoji.hidden = true; app.querySelector('#tTrust').hidden = true; }
+    const trustEl = app.querySelector('#tTrust');
+    const showTrust = () => { if (o.me) trustEl.innerHTML = `AI의 믿음<b>${Math.round(CL.Psych.trust() * 100)}%</b>`; };
+    showTrust();
+    if (three) CL.stage.table({ game: o.game || '', tier: o.room ? o.room.tier : 0, opps: o.opps || [], dealer: o.dealer || null, me: o.me || null, labels: new Map([...seats].filter(([uid]) => !o.me || uid !== o.me.uid)) });
 
     // 관찰 창: 고른 상대 얼굴을 크게
     const focusFace = els.focus.querySelector('.focus-face');
     let focused = null;
     function focus(a) {
-      if (focused) CL.Psych.removeView(focused, focusFace);
+      if (focused && !three) CL.Psych.removeView(focused, focusFace);
       focused = a; focusFace.innerHTML = '';
+      if (three) CL.stage.focus(a);
       if (!a) { els.focus.hidden = true; return; }
       els.focus.hidden = false;
-      CL.Psych.addView(a, focusFace);
+      if (!three) CL.Psych.addView(a, focusFace);
       els.focus.querySelector('.focus-label').innerHTML = `<b>${U.esc(a.nick)}</b> 관찰 중${a.kind === 'ai' ? ` · ${CL.TIER_NAMES[a.tier]}` : ''}`;
       seats.forEach((el, uid) => el.classList.toggle('watching', uid === a.uid));
     }
@@ -51,6 +62,8 @@
       const b = e.target.closest('.emo'); if (!b || !o.me) return;
       CL.sound.click();
       const ok = CL.Psych.emoji(o.me, b.dataset.k, o.trueVal ? o.trueVal() : 0);
+      els.emoji.querySelectorAll('.emo').forEach(x => x.classList.toggle('on', x === b));
+      clearTimeout(els.emoji._t); els.emoji._t = setTimeout(() => els.emoji.querySelectorAll('.emo').forEach(x => x.classList.remove('on')), 3200);
       if (!ok) log('표정 관리에 실패했어요. 속마음이 살짝 드러났어요.');
     });
     app.querySelector('#tLeave').onclick = async () => { if (!o.onLeave || await o.onLeave()) { CL.ui.lobby(); } };
@@ -58,7 +71,19 @@
 
     function log(msg) { els.log.textContent = msg; }
     function setInfo(a, html) { const el = seats.get(a.uid); if (el) el.querySelector('.info').innerHTML = html; }
-    function setTurn(a) { seats.forEach((el, uid) => el.classList.toggle('turn', !!a && uid === a.uid)); }
+    function setTurn(a) {
+      seats.forEach((el, uid) => el.classList.toggle('turn', !!a && uid === a.uid));
+      if (three && (a ? a.uid : 0) !== lastTurn) { lastTurn = a ? a.uid : 0; CL.stage.turn(a); }
+      showTrust();
+    }
+    let lastTurn = -1;
+    // 상대가 바뀌면(홀덤에서 칩을 다 잃고 떠남) 3D 자리도 바꾼다
+    function replaceSeat(oldA, newA) {
+      const el = seats.get(oldA.uid), nel = CL.Psych.seatEl(newA, sopt());
+      if (el) el.replaceWith(nel); seats.delete(oldA.uid); seats.set(newA.uid, nel);
+      if (three) CL.stage.replace(oldA, newA, nel);
+      return nel;
+    }
     function setOut(a, out) { const el = seats.get(a.uid); if (el) el.classList.toggle('out', !!out); }
     function money(html) { els.money.innerHTML = html; }
 
@@ -87,8 +112,14 @@
       play: (a, c) => st() && st().discard(a, c),
       chips: (a, amt, to) => st() && st().chips(a, amt, to),
       pose: (a, name) => st() && st().pose(a, name),
+      fan: (a, n) => st() && st().fan(a, n),
+      fold: a => st() && st().fold(a),
+      board: cs => st() && st().board(cs),
+      reveal: (a, cs) => st() && st().reveal(a, cs),
+      bj: (d, hide, hands) => st() && st().bj(d, hide, hands),
+      clear: () => st() && st().clearTable(),
     };
-    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions, fx };
+    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions, fx, replaceSeat, three };
   }
 
   function helpHTML(key) {

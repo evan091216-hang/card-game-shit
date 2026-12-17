@@ -247,7 +247,7 @@
     const holdsDefense = i => g.hands[i].some(c => ATTACK(c) || c.r === 3);
     const trueVal = () => (holdsDefense(0) ? 0.6 : -0.5) + (g.hands[0].length <= 2 ? 0.4 : 0);
     let ended = false;
-    const T = CL.table.build({
+    const T = CL.table.build({ game: 'onecard',
       title: `원카드 · ${room.name}${jokers ? '' : ' · 조커 없음'} · 덱 ${decks}벌`, room, opps: ais, me: human, help: 'onecard', trueVal,
       onLeave: async () => {
         if (ended) return true;
@@ -326,7 +326,9 @@
 
     render();
     T.log(`${actors[g.turn].nick}부터 시작해요.`);
-    await U.sleep(700);
+    await T.fx.deal(actors, 7);
+    T.fx.discard(null, top(g));
+    await U.sleep(500);
 
     while (g.finished < 0 && !ended) {
       const i = g.turn, a = actors[i];
@@ -350,6 +352,8 @@
         const wasAttack = !!g.attack, cnt = g.attack ? g.attack.count : 1;
         const got = drawFor(g, i);
         CL.sound.card();
+        for (let k = 0; k < Math.min(got, 4); k++) setTimeout(() => T.fx.draw(a), k * 120);
+        if (i) T.fx.fan(a, g.hands[i].length);
         T.log(`${a.nick}: ${got}장 먹었어요${wasAttack ? ' (공격)' : ''}.`);
         if (wasAttack) {
           if (i !== 0) { CL.Psych.setMood(a, cnt >= 7 ? 'sad' : 'annoyed', 1800); CL.Psych.line(a, 'attacked'); }
@@ -364,6 +368,8 @@
       const card = mv.card, wasAttack = !!g.attack;
       const res = play(g, i, card, mv.suit);
       CL.sound.card();
+      T.fx.discard(a, card);
+      if (i) T.fx.fan(a, g.hands[i].length);
       let msg = `${a.nick}: ${C.label(card)}`;
       if (mv.suit && needsSuit(card)) msg += ` → ${C.SUIT_SYM[mv.suit]}`;
       if (res.nullified) { msg += ' (공격 무마)'; if (i) CL.Psych.line(a, 'counter'); }
@@ -414,6 +420,9 @@
       return [`${r + 1}위 ${U.esc(actors[k].nick)} (${g.hands[k].length}장)`, prize ? `+${U.fmt(prize)}` : '0'];
     });
     const winner = actors[g.finished];
+    T.fx.pose(winner, 'cheer');
+    order.slice(1).forEach(k => { if (k && g.hands[k].length >= 8) T.fx.pose(actors[k], U.rand() < 0.5 ? 'slam' : 'slump'); });
+    CL.Psych.learn(human);
     if (g.finished !== 0) { CL.Psych.setMood(winner, 'excited', 3000); CL.Psych.line(winner, 'win', true); CL.state.ai[oppChars[g.finished - 1].id - 1].wins++; }
     else CL.Psych.setMood(human, 'excited', 3000);
     oppChars.forEach(c => CL.state.ai[c.id - 1].played++);

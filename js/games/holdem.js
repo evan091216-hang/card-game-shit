@@ -33,7 +33,7 @@
     const models = new Map(seats.map((s, i) => [i, H.newModel()]));
 
     let liveTrue = 0, gone = false, st = null, hands = 0, button = U.randInt(0, n - 1);
-    const T = CL.table.build({
+    const T = CL.table.build({ game: 'holdem',
       title: `텍사스 홀덤 · ${room.name} · ${U.fmt(R.sb)}/${U.fmt(R.bb)}`, room, opps, me: human, help: 'holdem', trueVal: () => liveTrue,
       onLeave: async () => {
         if (st && !st.done && !st.P[0].folded && !st.P[0].out) {
@@ -109,8 +109,10 @@
       st = H.newHand(seats.map(s => ({ chips: s.chips })), button, R.sb, R.bb);
       st.P.forEach((p, i) => { if (!p.out) models.get(i).hands++; });
       T.log(`${hands}번째 판. ${seats[st.sbI].actor.nick} 스몰, ${seats[st.bbI].actor.nick} 빅 블라인드.`);
+      T.fx.clear();
+      T.fx.chips(seats[st.sbI].actor, st.P[st.sbI].total); T.fx.chips(seats[st.bbI].actor, st.P[st.bbI].total);
       CL.sound.chip();
-      for (let k = 0; k < 4; k++) { CL.sound.card(); await U.sleep(110); }
+      await T.fx.deal(seats.filter((s, i) => !st.P[i].out).map(s => s.actor), 2);
       render();
       // 패를 본 순간: 표정에 단서가 스칠 수 있다
       st.P.forEach((p, i) => { if (!p.out && i > 0) leak(i, 1 - H.pct(p.hole), 0.55); });
@@ -140,7 +142,9 @@
         H.act(st, i, a);
         const p = st.P[i], put = p.total - before, actor = seats[i].actor;
         T.log(`${actor.nick} ${p.last}${put ? ` ${U.fmt(put)}` : ''}`);
-        if (put) CL.sound.chip();
+        if (put) { CL.sound.chip(); T.fx.chips(actor, put); }
+        if (a.type === 'fold') T.fx.fold(actor);
+        if (put && p.chips === 0 && i > 0) Ps.setMood(actor, 'confident', 1800);
         if (i > 0) {
           if (a.type === 'raise' && st.cur > wasCur) {
             if (put > H.potSize(st) * 0.45 && U.rand() < 0.5) Ps.line(actor, 'bluff');
@@ -151,6 +155,7 @@
         } else Ps.drain(human, a.type === 'raise' ? 0.6 : 0.3, progress);
         if (!st.done && st.street !== street) {
           street = st.street;
+          T.fx.board(st.board.map(card));
           for (let k = 0; k < (street === 1 ? 3 : 1); k++) { CL.sound.card(); await U.sleep(150); }
           render();
           T.log(`${STREET[street]}이 깔렸어요.`);
@@ -201,6 +206,9 @@
           if (!reveal && i === 0) reveal = await T.ask([{ label: '패 보여 주기', value: true }, { label: '버리기', value: false, primary: true }]);
           if (gone) return;
           bestSoFar = Math.max(bestSoFar, sc);
+          if (st.board.length) T.fx.board(st.board.map(card));
+          if (reveal && i > 0) T.fx.reveal(seats[i].actor, st.P[i].hole.map(card));
+          if (reveal && i === 0) Ps.learn(human);
           rows.push(`<div class="hd-row${winner ? ' win' : ''}"><span class="nm">${U.esc(seats[i].actor.nick)}</span>
             <span class="cs">${reveal ? st.P[i].hole.map(c => C.cardSVG(card(c))).join('') : C.backSVG() + C.backSVG()}</span>
             <span class="hn">${reveal ? H.handName(sc) : '버림'}${winner ? ` <b>+${U.fmt(won[i])}</b>` : ''}</span></div>`);
@@ -215,6 +223,9 @@
       render(show);
       // 반응
       const bigPot = H.potSize(st) > R.bb * 30;
+      { const ws = Object.keys(won).map(Number); if (ws.length) T.fx.chips(null, 0, seats[ws[0]].actor); }
+      st.P.forEach((p, i) => { if (i > 0 && !won[i] && !p.out && p.total > Math.max(R.bb * 25, (p.chips + p.total) * 0.45)) T.fx.pose(seats[i].actor, 'slam'); });
+      Object.keys(won).forEach(w => { if (+w > 0 && bigPot) T.fx.pose(seats[+w].actor, 'cheer'); });
       Object.keys(won).forEach(w => { w = +w; const a = seats[w].actor; Ps.setMood(a, bigPot ? 'excited' : 'confident', 1600); if (w > 0) Ps.line(a, 'win'); });
       st.P.forEach((p, i) => { if (!won[i] && !p.out && p.total > R.bb * 10) { Ps.setMood(seats[i].actor, U.rand() < 0.5 ? 'annoyed' : 'sad', 1500); if (i > 0 && U.rand() < 0.4) Ps.line(seats[i].actor, 'lose'); } });
       const myNet = (won[0] || 0) - st.P[0].total + (st.refund && st.refund.i === 0 ? 0 : 0);
@@ -230,9 +241,8 @@
         const ex = seats.filter(x => !x.human).map(x => x.c.id);
         const c = CL.pickOpponents(room, 1, ex)[0];
         const a = CL.makeAIActor(c);
-        const old = s.actor, el = T.seats.get(old.uid);
-        const nel = Ps.seatEl(a);
-        el.replaceWith(nel); T.seats.delete(old.uid); T.seats.set(a.uid, nel);
+        const old = s.actor;
+        T.replaceSeat(old, a);
         opps[opps.indexOf(old)] = a;
         T.log(`${old.nick}이(가) 칩을 다 잃고 떠났어요. ${a.nick}이(가) 앉았어요.`);
         Object.assign(s, { actor: a, c, chips: aiBuy(c) });
