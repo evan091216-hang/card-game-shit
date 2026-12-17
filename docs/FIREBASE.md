@@ -13,7 +13,7 @@
 
 ## 3. 데이터베이스 만들기
 1. **빌드 → Firestore Database → 데이터베이스 만들기** → 위치 `asia-northeast3 (서울)` → **프로덕션 모드**.
-2. **규칙** 탭에 `tools/firebase/firestore.rules` 내용을 통째로 붙여넣고 **게시**.
+2. **Firestore Database**(Realtime Database 아님)의 **규칙** 탭에서 기존 글을 **전부 지운 뒤** `tools/firebase/firestore.rules` 내용을 붙여넣고 **게시**.
 
 ## 4. 웹 앱 등록
 1. 프로젝트 개요 옆 톱니 → **프로젝트 설정** → 아래 **내 앱** → `</>`(웹) → 이름 입력 → 등록(호스팅 체크 안 함).
