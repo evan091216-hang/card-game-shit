@@ -526,7 +526,25 @@
   }
 
   // ---------- 시작 ----------
+  // 휴대폰을 세로로 들면 가로로 돌려달라고 안내한다(가로 화면 전용 배치). 안드로이드는 전체 화면+가로 고정도 가능
+  function rotateGuide() {
+    if (document.getElementById('rotate')) return;
+    if (sessionStorage.getItem('cl.portrait')) document.body.classList.add('allow-portrait');
+    const el = document.createElement('div');
+    el.id = 'rotate';
+    const canLock = !!(document.documentElement.requestFullscreen && screen.orientation && screen.orientation.lock);
+    el.innerHTML = `<div class="ph" aria-hidden="true"></div><h2>휴대폰을 가로로 돌려 주세요</h2>
+      <p>카드 라운지는 가로 화면에 맞춰져 있어요.<br>테이블과 카드가 더 크게 보여요.</p>
+      ${canLock ? '<button class="btn primary" id="rotFull">전체 화면 가로로 하기</button>' : '<p>홈 화면에 추가해서 열면 주소창 없이 더 넓게 볼 수 있어요.</p>'}
+      <button class="link" id="rotSkip">세로로 계속하기</button>`;
+    document.body.appendChild(el);
+    const full = el.querySelector('#rotFull');
+    if (full) full.onclick = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {});
+    el.querySelector('#rotSkip').onclick = () => { sessionStorage.setItem('cl.portrait', '1'); document.body.classList.add('allow-portrait'); };
+  }
+
   async function boot() {
+    rotateGuide();
     CL.load();
     // 온라인 계정: 로그인돼 있으면 서버 기록을 먼저 불러온다(설정이 없으면 바로 넘어간다)
     if (CL.online && CL.online.enabled) {
