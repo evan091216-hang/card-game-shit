@@ -1,0 +1,75 @@
+# 카드 라운지 인수인계 (최신, 2026-12-19)
+
+새 대화에서 이 문서부터 읽는다. `docs/HANDOFF.md`(12-17)는 훌라 이전 내용이라 오래됐다. 규칙·사용자 성향은 `CLAUDE.md`.
+
+## 1. 한 줄 요약
+원카드·훌라·블랙잭·텍사스 홀덤 + 슬롯(파산 구제)을 AI 상대와 하는 웹 카드게임. **4게임 모두 완성**, Three.js 실시간 3D(실사 캐릭터) + 표정 심리전이 핵심. 회원가입·관리자(Firebase) 켜짐. 화면은 **가로 기준**(휴대폰 가로·노트북).
+
+- 사이트: https://evan091216-hang.github.io/card-game-shit/
+- 저장소: evan091216-hang/card-game-shit, 배포는 `main` 루트(GitHub Pages)
+- 개발 브랜치: `claude/laughing-hawking-haib8a` (main과 같은 커밋 `11ca3d4`까지 반영됨)
+- main 푸시는 **매번 사용자에게 묻고** 한다.
+
+## 2. 지금 상태
+| 영역 | 상태 | 파일 |
+|---|---|---|
+| 4게임 엔진·AI·화면 | 완료 | `js/games/*.js` |
+| 심리전(연속 표정·미세 텔·이모지·체력) | 완료 | `js/psych.js`, `js/faces.js` |
+| 3D 무대(테이블·칩·카드 날리기·카메라) | 완료 | `js/stage3d.js` |
+| 실사 캐릭터 16명(MPFB, ARKit 29 모프, 스킨드 GLB) | 완료 | `js/realchar.js`, `assets/chars/*.glb` |
+| 정적 초상 16장 384×432(로비·랭킹·통계) | 완료 | `assets/chars/portraits/*.jpg` |
+| 회원가입·로그인·관리자(코인·무료 스핀 선물, 슬롯 배수 이벤트) | 완료·운영 중 | `js/online.js`, `js/firebase-config.js`, `tools/firebase/firestore.rules`, `docs/FIREBASE.md` |
+| 가로 배치(3D 왼쪽, 패·버튼 오른쪽 패널), 휴대폰 세로면 "가로로 돌려 주세요" | 완료 | `css/style.css` 끝부분, `js/ui.js` `rotateGuide()`, `manifest.webmanifest` |
+
+### 최근 작업(이번 대화)
+1. 홀덤 실사 다듬기(얼굴 16명 중복 없이 배정, 피부·옷·머리색·입), 다른 화면에 초상 적용.
+2. Firebase 회원가입/관리자: 프로젝트 `card-game-46bb8`, 관리자 아이디 `admin`(가입 완료). 아이디는 `<id>@players.cardlounge.local` 가짜 이메일. 코인은 클라이언트 계산(조작 방지 아님). 비밀번호 찾기 없음.
+3. 훌라 등록 카드 크게(아래 칸 38px, 3D 1.3배).
+4. 노트북 가로 배치 → 카메라를 테이블 쪽으로 당김(관찰 창 아래 머리만 피함), 카드 전반 확대.
+5. 휴대폰도 가로 전용: 폭 640px 이상 가로면 가로 배치, 높이 560px 이하면 촘촘 패널. 세로는 '세로로 계속하기'로 예전 화면.
+
+## 3. 테스트
+```
+node tests/sim.js
+node tests/holdem.js 1500
+CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome python3 tests/e2e.py   # 세로 390×844, JS 오류 0
+```
+- e2e는 Firebase 설정을 null로 바꿔 오프라인으로 돈다(`offline()` 헬퍼).
+- 온라인 기능은 `tests/online.js`를 에뮬레이터로(방법 `docs/FIREBASE.md`). firebase-tools 13.35.1(Java 21).
+- 가로 화면 확인은 e2e에 없음: `tests/e2e.py`의 `serve/offline/route_three/start_player`를 import해서 844×390, 1366×768로 스크린샷 찍어 확인했다.
+
+## 4. Blender(사용자 PC) 파이프라인
+- PC: `desktop-uj1ki3v`, Windows, **i3-1115G4(2코어) · Intel UHD(Cycles GPU 불가) · RAM 8GB**. Cycles는 CPU만.
+- Blender 5.3, MPFB2 설치됨(`%APPDATA%\Blender Foundation\Blender\5.3\extensions\user_default\mpfb`).
+- 폴더: `C:\Blender\repo`(저장소 클론, **현재 2b01ab1로 오래됨 → 작업 전 `git pull` 필요**), `C:\Blender\work`, `C:\Blender\out`.
+- 캐릭터 빌드: `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --python tools/blender/make_char.py -- tools/blender/chars.json /c/Blender/out <이름들>` (1명 45~120초, 한 번에 4명 이하 — 도구 제한 10분).
+- PC 명령에는 한글·변수·루프를 피한다(승인 프롬프트). 푸시는 PC의 git으로.
+- Blender MCP 커넥터(execute_blender_code)는 이 세션에 **없음**. 헤드리스 스크립트 → 렌더 이미지 직접 보고 수정하는 방식으로 대신한다.
+
+## 5. 진행 중이던 요청: Blender로 모든 비주얼 실사 렌더
+사용자가 긴 프롬프트로 요청(테이블 3종·칩·카드·로비·UI 3상태·슬롯·캐릭터 4~6명 × 9포즈 × 상반신/전신, Cycles 256~512샘플, AgX, PNG+WebP, `assets/ui/...`, `assets/characters/<이름>/<포즈>.png`, `blender_scripts/*.py`, 카테고리마다 보여주고 승인, 캐릭터 1명 먼저, push는 사용자 확인 후).
+
+0단계 점검 결과(사용자에게 보고함, **답 대기 중**):
+1. **커넥터 없음** → PC 헤드리스 Blender로 대체.
+2. **사양 부족**: CPU 렌더라 캐릭터 1장(1024², SSS·헤어, 512샘플) 20~40분 추정, 108장이면 40~70시간. 대안: 128~192샘플+디노이즈, 또는 GPU PC에서 최종 렌더.
+3. **구조 충돌**: 게임은 실시간 3D + 연속 미세 표정 심리전. 2D 사전 렌더 이미지로 바꾸면 심리전 방식이 바뀜(사용자 규칙 → 먼저 물어야 함). 제안: **3D 유지**, Blender로는 배경·칩/카드 텍스처·UI·슬롯·캐릭터 초상/전신(로비·결과·랭킹·관찰 창)을 만들고, 표정 이미지는 지금 7종 이름(poker·confident·excited·sad·surprised·nervous·annoyed)에 맞춘다.
+4. **HDRI**: 클라우드에서 dl.polyhaven.org 차단. 사용자가 직접 `C:\Blender\repo\assets_src\hdri\`에 넣거나, PC에서 받아도 되는지 허락 필요. HDRI는 .gitignore(약 120MB).
+
+사용자에게 물은 것: 구조(3D 유지+이미지 보강 / 2D 전환), 품질(샘플 줄여 PC / 다른 PC), HDRI(직접 / PC에서 받기).
+
+### 교체 대상 정리
+| 분류 | 지금 | Blender 결과물 |
+|---|---|---|
+| 테이블 3종 | 3D 코드 생성(`stage3d.js` 반지름 0.95) | 블랙잭 반원/홀덤 타원/원형 2560×1440 |
+| 칩 | 3D 원기둥(`chipStack`) | 6색 낱개·스택 512² |
+| 카드 | SVG(`cards.js` `cardSVG`) + 3D 텍스처(`setCardFace`) | 뒷면 + 앞면 프레임 |
+| 로비 | 3D 홀 회전 카메라 | 카지노 홀 2560×1440 DOF |
+| UI 버튼·패널 | CSS 그라데이션(황동·가죽 디자인 시스템) | 9분할 이미지 3상태 |
+| 슬롯 | CSS + SVG 심볼 5종(7·BAR·벨·레몬·체리) | 정면 + 심볼 + 코인 |
+| 캐릭터 | GLB 16명 + 초상 jpg | 상반신 1024², 전신 1024×2048 |
+
+## 6. 남은 자잘한 것
+- 휴대폰 가로에서 홀덤 5명일 때 3D 이름표가 조금 겹침.
+- f_zola 땋은 머리가 한쪽 눈 근처, 블랙잭 딜러 손 모양.
+- 실제 휴대폰 확인은 사용자 몫(캡처 요청).
+- `docs/HANDOFF.md`는 오래됨 — 이 문서로 대체하거나 합칠 것.
