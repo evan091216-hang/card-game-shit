@@ -541,7 +541,7 @@ class Character {
   }
 }
 
-const JOINTS = ['lean', 'twist', 'rise', 'hy', 'hp', 'hr', 'lsx', 'lsz', 'le', 'lw', 'rsx', 'rsz', 're', 'rw'];
+const JOINTS = ['lean', 'twist', 'rise', 'hy', 'hp', 'hr', 'lsx', 'lsz', 'le', 'lw', 'rsx', 'rsz', 're', 'rw', 'lt', 'rt']; // lt·rt: 아래팔 비틀기(손바닥 방향, 실사만)
 // 포즈: 관절 목표 각도(라디안). sx: 앞으로 들기(-), sz: 옆으로 벌리기(+), e: 팔꿈치 굽힘(-)
 const POSES = {
   idle: { lean: 0.12, lsx: -0.55, lsz: 0.12, le: -1.35, lw: -0.2, rsx: -0.45, rsz: 0.18, re: -1.05, rw: 0.1 },
@@ -970,6 +970,7 @@ function upgradeChars() {
     n.actor = c.actor; n.seat = c.seat; if (c.m2) n.m2 = true;
     n.root.position.copy(c.root.position); n.root.rotation.copy(c.root.rotation); n.root.visible = c.root.visible;
     n.lookAt.copy(c.lookAt); n.setFan(c.fanCount || 0); n.setBase(c.base);
+    if (c.restO && n.restHands) n.restHands(c.restO);
     const parent = c.root.parent; if (parent) { parent.remove(c.root); parent.add(n.root); }
     n.alignHandles();
     return n;
@@ -980,6 +981,8 @@ function upgradeChars() {
   ST.lobbyNPC = ST.lobbyNPC.map(swap);
   renderer.shadowMap.needsUpdate = true;
 }
+// 딜러가 쉴 때 두 손을 테이블 가장자리 위에 얹는다(몸 기준 좌표: 오른손, 왼손, 손바닥 아래로 비틀기)
+const DEALER_REST = { r: [-0.17, 0.8, 0.3], l: [0.17, 0.8, 0.3], tw: -0.9 };
 // 동작 클립: 실사·모션 2 캐릭터는 클립(예비 동작·IK 접촉)으로, 아니면 예전 자세 순서로
 function act(c, name, seq, o) { if (!c) return; if (c.clip && c.clip(name, o)) return; c.play(seq); }
 // 캐릭터 앞 테이블 위 두 손 자리(몸 기준 좌우 dx, 높이 y, 앞 z) → 월드. one이면 오른손 하나만
@@ -1122,13 +1125,24 @@ function layoutFrac() {
 // 라벨(DOM)을 머리 위치에 붙인다
 function updateLabels() {
   const W = window.innerWidth, H = window.innerHeight;
+  const L = [];
   ST.labels.forEach((el, uid) => {
     const c = ST.chars.get(uid) || (ST.dealer && ST.dealer.actor && ST.dealer.actor.uid === uid ? ST.dealer : null);
     if (!c || !el.isConnected) return;
     c.worldHead(_v); _v.y -= c.opts.standing ? (c.real ? 0.58 : 0.5) : (c.real ? 0.47 : 0.36); _v.project(camera); // 실사는 얼굴이 커서 이름표를 가슴 아래로
-    const x = (_v.x * 0.5 + 0.5) * W, y = (-_v.y * 0.5 + 0.5) * H;
-    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, 0)`;
+    L.push({ el, x: (_v.x * 0.5 + 0.5) * W, y: (-_v.y * 0.5 + 0.5) * H, w: el.offsetWidth || 70, h: el.offsetHeight || 40 });
   });
+  // 겹치지 않게: 옆으로 서로 밀어내고(몇 번), 그래도 겹치면 하나 걸러 아래로 엇갈리게
+  L.sort((a, b) => a.x - b.x);
+  for (let it = 0; it < 4; it++) for (let i = 1; i < L.length; i++) {
+    const a = L[i - 1], b = L[i], need = (a.w + b.w) / 2 + 4 - (b.x - a.x);
+    if (need > 0 && Math.abs(a.y - b.y) < (a.h + b.h) / 2) { const m = Math.min(need, (a.w + b.w) * 0.2) / 2; a.x -= m; b.x += m; }
+  }
+  for (let i = 1; i < L.length; i++) {
+    const a = L[i - 1], b = L[i];
+    if ((a.w + b.w) / 2 + 2 > b.x - a.x && Math.abs(a.y - b.y) < (a.h + b.h) / 2) b.y = a.y + a.h * 0.62;
+  }
+  for (const o of L) o.el.style.transform = `translate(${Math.round(o.x)}px, ${Math.round(o.y)}px) translate(-50%, 0)`;
 }
 
 // ================= 픽처인픽처(관찰 창, 내 얼굴) =================
@@ -1435,7 +1449,7 @@ const stage = {
     const seats = seatLayout(o.opps.length);
     o.opps.forEach((a, k) => { const c = makeChar(a); if (k === 0 && Real.MOTION === 'one') c.m2 = true; placeChar(c, seats[k].x, seats[k].z); c.seat = seats[k]; c.setFan(0); scene.add(c.root); ST.chars.set(a.uid, c); });
     if (o.dealer) {
-      const d = makeChar(o.dealer, { standing: true }); placeChar(d, 0, -0.2); d.setBase('standing'); d.setFan(0); scene.add(d.root); ST.dealer = d;
+      const d = makeChar(o.dealer, { standing: true }); placeChar(d, 0, -0.2); d.setBase('standing'); if (d.restHands) d.restHands(DEALER_REST); d.setFan(0); scene.add(d.root); ST.dealer = d;
     }
     if (o.me) {
       // 내 아바타: 내 자리에 앉되 메인 카메라에는 안 보이는 층(1)에 둔다. 내 얼굴 창에서만 보인다
@@ -1463,7 +1477,7 @@ const stage = {
     return out;
   },
   // 개발용: 상대 캐릭터와 손 자리(동작 클립 확인)
-  _char(i) { return Array.from(ST.chars.values())[i || 0]; },
+  _char(i) { return i === 'dealer' ? ST.dealer : Array.from(ST.chars.values())[i || 0]; },
   _handPts: (c, dx, y, z, one) => handPts(c, dx, y, z, one),
   // 개발용: 카메라를 원하는 곳에 둔다(자동 배치는 다음 relayout 때 돌아온다)
   _peek(p, t) { ST.camPosT.fromArray(p); ST.camTgtT.fromArray(t); camera.position.fromArray(p); },

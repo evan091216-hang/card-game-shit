@@ -418,17 +418,27 @@ export class RealCharacter {
   applyPose(name) {
     if (typeof name === 'object') { for (const k of this.K.JOINTS) this.T[k] = name[k] || 0; this.speed = name.speed || 9; return; }
     const P = this.K.POSES, p = Object.assign({}, P.idle, P[this.base] || {}, P[name] || {});
+    if (this.restO && name === this.base) this.restPose(p);
     for (const k of this.K.JOINTS) this.T[k] = p[k] || 0;
     this.speed = (P[name] && P[name].speed) || 9;
   }
   setBase(name) { this.base = name; if (!this.action) this.applyPose(name); }
+  // 쉬는 자세에서 두 손을 정한 곳(몸 기준)에 얹는다: 딜러가 손을 허공에 들고 있지 않게
+  restHands(o) { this.restO = o; if (!this.action) this.applyPose(this.base); }
+  restPose(p) {
+    const o = this.restO; this.root.updateWorldMatrix(true, true);
+    const tr = this.root.localToWorld(new V3().fromArray(o.r)), tl = this.root.localToWorld(new V3().fromArray(o.l));
+    p.lt = p.rt = o.tw || 0;
+    this.solveArm(p, 1, tr, 0, true); this.solveArm(p, 0, tl, 0, true);
+    return p;
+  }
   // ---- 동작 클립(2단계 C): 예비 동작 → 본 동작 → 넘침·안착. 손이 닿는 곳은 IK로 맞춘다 ----
   // o: { target: V3(월드), target2: V3(두 손일 때 왼손), then }
   clip(name, o) {
     const C = CLIPS[name]; if (!C || !this.m2) return false;
     o = o || {};
     const P = this.K.POSES, JN = this.K.JOINTS, ch = this.ch || {};
-    const base = Object.assign({}, P.idle, P[this.base] || {});
+    const base = Object.assign({}, P.idle, P[this.base] || {}); if (this.restO) this.restPose(base);
     const pers = ch.pers || { aggr: 0.5 };
     const slow = /졸린|느긋한|신중한/.test(ch.trait || ''), fast = /날쌘|대담한|까칠한/.test(ch.trait || '');
     const amp = 0.85 + (pers.aggr ?? 0.5) * 0.35;                      // 공격적일수록 동작이 크다
@@ -543,7 +553,8 @@ export class RealCharacter {
       j['upperarm_' + sd].set(up);
       // 팔꿈치·손목은 '내린 팔' 좌표계의 X축 경첩: down⁻¹ · R · down
       const dinv = down.clone().invert();
-      j['lowerarm_' + sd].set(dinv.clone().multiply(_q2.setFromAxisAngle(AX, e)).multiply(down));
+      const tw = (L ? J.lt : J.rt) || 0;
+      j['lowerarm_' + sd].set(dinv.clone().multiply(_q2.setFromAxisAngle(AX, e)).multiply(_q3.setFromAxisAngle(AY, sgn * tw)).multiply(down));
       j['hand_' + sd].set(dinv.multiply(_q2.setFromAxisAngle(AX, w)).multiply(down));
     }
   }

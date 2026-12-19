@@ -68,8 +68,22 @@ CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome python3 tests/e2e.py
 | 슬롯 | CSS + SVG 심볼 5종(7·BAR·벨·레몬·체리) | 정면 + 심볼 + 코인 |
 | 캐릭터 | GLB 16명 + 초상 jpg | 상반신 1024², 전신 1024×2048 |
 
+## 5.5 개편 2단계(모션) — 완료, dev 브랜치에만 (main 반영은 사용자 승인 필요)
+- 테마: js/theme.js, 게임마다 montecarlo/vegas/noir 중 무작위(?theme=로 고정).
+- 모션 2(js/realchar.js): ?motion=all(기본)|one|off.
+  - 노이즈 흔들림, 사람마다 숨 주기, 버릇(고쳐 앉기), 관절은 덜 감쇠 스프링(ζ0.72), 탁 치기는 3Hz 출렁임.
+  - 눈알 회전: 눈 메시를 꼭짓점 셰이더로(eyeU 유니폼). 시선 대상 전환(focus·cards·center·player·away), 눈이 먼저·머리가 뒤따름, 미세 사카드.
+  - 표정: 부위별 시차(눈썹 0 → 눈 0.12s → 입 0.26s), 좌우 비대칭, 깜빡임은 face2에서(psych는 a._pRaw로 깜빡임 전 값만 넘김).
+  - 기분 몸짓: excited 앞으로, confident 턱, nervous 시선 회피·침 삼킴.
+- 동작 클립(CLIPS, realchar.js): 예비→본 동작→넘침. 손 IK(solveArm, 감쇠 최소제곱, 동작당 ~1ms). 성격(pers.aggr, trait)별 크기·빠르기·반응 시간.
+  - stage3d.js의 act(c, clip, 예전 순서, {target,target2})로 부른다. 홀덤 체크는 T.fx.check(연출만).
+  - Blender GLB 클립을 쓰지 않은 이유: 관절을 코드로 구동하는 구조라 AnimationMixer와 충돌, 용량 0KB.
+- 개발용: CL.stage._char(i|'dealer'), CL.stage._handPts, CL.stage._peek.
+- 다음: 3단계(카드·칩·카메라 모션), 4단계(UI 디자인 시스템·로비·슬롯), 그래픽/모션 품질 설정.
+
 ## 6. 남은 자잘한 것
-- 휴대폰 가로에서 홀덤 5명일 때 3D 이름표가 조금 겹침.
-- f_zola 땋은 머리가 한쪽 눈 근처, 블랙잭 딜러 손 모양.
+- (해결) 이름표 겹침 → 옆으로 밀고 엇갈리게. 블랙잭 딜러 손 → 테이블 가장자리에 손바닥을 얹음(IK + 아래팔 비틀기).
+- f_zola 땋은 머리: 눈 근처 문제는 재현 안 됨. 두피가 성기게 비치는 건 머리 그림 자체(불투명 컷·밑머리 시도는 더 나빠서 원래대로).
+- 여성 정장(female_elegant) 줄무늬가 아직 조금 보임.
 - 실제 휴대폰 확인은 사용자 몫(캡처 요청).
 - `docs/HANDOFF.md`는 오래됨 — 이 문서로 대체하거나 합칠 것.
