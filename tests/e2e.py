@@ -94,6 +94,9 @@ async def to_lobby(pg):
 async def offline(pg):
     # 실제 Firebase 서버는 건드리지 않는다(온라인 흐름은 tests/online.js가 에뮬레이터로 검사)
     await pg.route('**/js/firebase-config.js', lambda r: r.fulfill(body='window.CL_FIREBASE = null;', content_type='application/javascript'))
+    # 웹폰트(외부)는 빈 CSS로: 오프라인에서도 콘솔 오류가 나지 않게
+    for pat in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**', 'https://cdn.jsdelivr.net/gh/**'):
+        await pg.route(pat, lambda r: r.fulfill(body='', content_type='text/css'))
 
 
 def watch(pg, errs, tag):

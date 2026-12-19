@@ -106,21 +106,22 @@
     }
   }
   function paintBack(g) {
+    const th = (CL.theme && CL.theme.cur) || {}, BK = th.back || '#0f3a2b', BL = th.backLine || '#c9a23c', BP = th.backPat || 'rgba(214,180,95,0.42)';
     g.fillStyle = PAPER; g.fill(); g.strokeStyle = 'rgba(120,108,88,0.55)'; g.lineWidth = 1.5; g.stroke();
     const m = 12, x = m, y = m, w = CW - m * 2, h = CH - m * 2;
     g.save(); g.beginPath(); g.roundRect(x, y, w, h, 8); g.clip();
-    g.fillStyle = '#0f3a2b'; g.fillRect(x, y, w, h);
+    g.fillStyle = BK; g.fillRect(x, y, w, h);
     // 가는 격자 무늬(금선) + 작은 마름모
-    g.strokeStyle = 'rgba(214,180,95,0.42)'; g.lineWidth = 1;
+    g.strokeStyle = BP; g.lineWidth = 1;
     for (let k = -CH; k < CW + CH; k += 11) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + CH, CH); g.stroke(); g.beginPath(); g.moveTo(k, CH); g.lineTo(k + CH, 0); g.stroke(); }
     const vg = g.createRadialGradient(CW / 2, CH / 2, 10, CW / 2, CH / 2, CH * 0.6); vg.addColorStop(0, 'rgba(255,255,255,0.06)'); vg.addColorStop(1, 'rgba(0,0,0,0.35)');
     g.fillStyle = vg; g.fillRect(x, y, w, h);
     g.restore();
-    g.strokeStyle = '#c9a23c'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x + 5, y + 5, w - 10, h - 10, 6); g.stroke();
+    g.strokeStyle = BL; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x + 5, y + 5, w - 10, h - 10, 6); g.stroke();
     // 가운데 문장(紋章): 이중 원 + 스페이드
-    g.fillStyle = '#0f3a2b'; g.beginPath(); g.arc(CW / 2, CH / 2, 30, 0, TAU); g.fill();
-    g.strokeStyle = '#c9a23c'; g.lineWidth = 2; g.beginPath(); g.arc(CW / 2, CH / 2, 30, 0, TAU); g.stroke(); g.beginPath(); g.arc(CW / 2, CH / 2, 24, 0, TAU); g.stroke();
-    g.fillStyle = '#d9b45f'; suitPath(g, 'S', CW / 2, CH / 2, 1.5);
+    g.fillStyle = BK; g.beginPath(); g.arc(CW / 2, CH / 2, 30, 0, TAU); g.fill();
+    g.strokeStyle = BL; g.lineWidth = 2; g.beginPath(); g.arc(CW / 2, CH / 2, 30, 0, TAU); g.stroke(); g.beginPath(); g.arc(CW / 2, CH / 2, 24, 0, TAU); g.stroke();
+    g.fillStyle = BL; suitPath(g, 'S', CW / 2, CH / 2, 1.5);
   }
 
   const urls = new Map();
@@ -161,5 +162,7 @@
     return `<svg class="card back${cls ? ' ' + cls : ''}" viewBox="0 0 60 84" aria-hidden="true"><image href="${image(0)}" x="0" y="0" width="60" height="84"/></svg>`;
   }
 
-  CL.cards = { suitPath, paintFace, paintBack, image, SUITS, SUIT_SYM, SUIT_KO, RANK_TXT, isRed, makeDeck, cardSVG, backSVG, label };
+  // 테마가 바뀌면 뒷면 그림을 다시 그린다
+  function resetBack() { urls.delete('back'); }
+  CL.cards = { suitPath, paintFace, paintBack, resetBack, image, SUITS, SUIT_SYM, SUIT_KO, RANK_TXT, isRed, makeDeck, cardSVG, backSVG, label };
 })();

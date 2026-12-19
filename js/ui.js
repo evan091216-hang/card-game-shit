@@ -545,6 +545,7 @@
 
   async function boot() {
     rotateGuide();
+    if (CL.theme) CL.theme.pick(); // 아트 테마 3종 중 무작위
     CL.load();
     // 온라인 계정: 로그인돼 있으면 서버 기록을 먼저 불러온다(설정이 없으면 바로 넘어간다)
     if (CL.online && CL.online.enabled) {

@@ -9,7 +9,7 @@
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 html, body { margin: 0; }
 body {
-  font: 15px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font: 15px/1.5 "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   color: var(--cream);
   background: radial-gradient(120% 80% at 50% 0%, #2a1a1f 0%, var(--felt) 40%, var(--felt-dark) 100%) fixed;
   min-height: 100vh; overflow-x: clip;
@@ -494,3 +494,27 @@ input, select, textarea { background: #0d0a09; border: 1px solid var(--brass-lo)
 #rotate p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
 #rotate .btn { min-height: 48px; min-width: 220px; }
 #rotate .link { background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 14px; min-height: 44px; cursor: pointer; }
+
+/* ===== 아트 테마 3종 (js/theme.js가 <html data-theme>를 무작위로 정한다) ===== */
+html[data-theme=montecarlo] {
+  --serif: "Cormorant Garamond", "Gowun Batang", Georgia, "Noto Serif KR", serif;
+}
+html[data-theme=vegas] {
+  --brass-hi: #fff4d6; --brass: #e8d2a0; --brass-lo: #8f7a48; --gold-soft: #b8a070;
+  --cream: #f3f3f6; --muted: #9da3b4; --teal: #3a7bd5; --line: rgba(232,210,160,.3);
+  --leather: var(--grain), radial-gradient(120% 90% at 30% 0%, rgba(140,170,255,.08), rgba(0,0,0,0) 60%), linear-gradient(180deg, #17171d, #09090c);
+  --leather-dark: var(--grain), linear-gradient(180deg, #121216, #060608);
+  --brass-edge: linear-gradient(160deg, #fff4d6, #e8d2a0 28%, #8f7a48 52%, #f3e2b8 74%, #6a5a34);
+  --brass-face: linear-gradient(180deg, #fbeccb, #e8d2a0 46%, #cbb27a 54%, #f1dfb2);
+  --serif: "Montserrat", "Pretendard Variable", Pretendard, system-ui, sans-serif;
+}
+html[data-theme=vegas] h1, html[data-theme=vegas] h2, html[data-theme=vegas] .t-title, html[data-theme=vegas] .g-name { font-weight: 800; letter-spacing: .02em; }
+html[data-theme=noir] {
+  --brass-hi: #ecc0a0; --brass: #b07350; --brass-lo: #5a3420; --gold-soft: #8a5a40;
+  --cream: #dacdb3; --muted: #8f8373; --teal: #a8542a; --line: rgba(176,115,80,.26);
+  --leather: var(--grain), radial-gradient(120% 90% at 30% 0%, rgba(255,190,140,.05), rgba(0,0,0,0) 60%), linear-gradient(180deg, #1a1210, #0b0807);
+  --leather-dark: var(--grain), linear-gradient(180deg, #140e0c, #070505);
+  --brass-edge: linear-gradient(160deg, #ecc0a0, #b07350 28%, #5a3420 52%, #d09a74 74%, #4a2a18);
+  --brass-face: linear-gradient(180deg, #d9a47e, #b07350 46%, #8e5a3c 54%, #c48a62);
+  --serif: "Playfair Display", "Nanum Myeongjo", Georgia, serif;
+}

@@ -46,7 +46,8 @@ function noise(g, w, h, n, alpha, light) {
   }
 }
 // 테이블 펠트: 방 등급마다 색이 다르다 (Beginner 초록, Amateur 청록, Pro 버건디, Master 검정+금)
-const FELT = ['#0b3a29', '#0b3440', '#4a1220', '#121215'];
+let FELT = ['#0b3a29', '#0b3440', '#4a1220', '#121215'];
+let FELT_LINE = 'rgba(212,175,55,0.32)';
 const feltCache = {};
 function feltTex(tier, half) {
   const key = tier + (half ? 'h' : '');
@@ -58,7 +59,7 @@ function feltTex(tier, half) {
     const rg = g.createRadialGradient(w / 2, h / 2, w * 0.05, w / 2, h / 2, w * 0.5);
     rg.addColorStop(0, 'rgba(255,255,255,0.10)'); rg.addColorStop(0.7, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.45)');
     g.fillStyle = rg; g.fillRect(0, 0, w, h);
-    const gold = tier === 3 ? 'rgba(222,186,92,0.7)' : 'rgba(212,175,55,0.32)';
+    const gold = tier === 3 ? 'rgba(222,186,92,0.7)' : FELT_LINE;
     g.strokeStyle = gold; g.lineWidth = 3;
     g.beginPath(); g.arc(w / 2, h / 2, w * 0.43, 0, TAU); g.stroke();
     g.lineWidth = 1.2; g.beginPath(); g.arc(w / 2, h / 2, w * 0.415, 0, TAU); g.stroke();
@@ -836,10 +837,14 @@ function makeTable(shape, tier) {
   const felt = new THREE.Mesh(half ? new THREE.CylinderGeometry(R * 1.15, R * 1.15, 0.04, 64, 1, false, -Math.PI / 2, Math.PI) : new THREE.CylinderGeometry(R, R, 0.04, 64), feltM);
   felt.position.y = H; felt.receiveShadow = true; g.add(felt);
   g.userData.felt = feltM;
+  // 테마용: 레일 안쪽 LED 띠(라스베이거스 테마에서만 보임)
+  const led = new THREE.Mesh(new THREE.TorusGeometry((half ? R * 1.15 : R) - 0.03, 0.0045, 6, 96, half ? Math.PI : TAU), new THREE.MeshBasicMaterial({ color: '#ffb347' }));
+  led.rotation.x = Math.PI / 2; led.position.y = H + 0.021; led.visible = false; g.add(led); g.userData.led = led;
   // 가죽 레일: 짙은 마호가니 가죽, 잔주름 법선 + 얇은 코팅 광
   const railM = new THREE.MeshPhysicalMaterial({ color: '#2a140e', roughness: 0.5, normalMap: leatherNormal(), normalScale: new THREE.Vector2(0.6, 0.6), clearcoat: 0.35, clearcoatRoughness: 0.45 });
   const rail = new THREE.Mesh(new THREE.TorusGeometry(half ? R * 1.15 : R, 0.07, 14, 72, half ? Math.PI : TAU), railM);
   rail.rotation.x = Math.PI / 2; rail.position.y = H + 0.03; rail.castShadow = true; rail.receiveShadow = true; g.add(rail);
+  g.userData.rail = railM;
   const trim = new THREE.Mesh(new THREE.TorusGeometry((half ? R * 1.15 : R) - 0.075, 0.008, 6, 72, half ? Math.PI : TAU), GOLD());
   trim.rotation.x = Math.PI / 2; trim.position.y = H + 0.025; g.add(trim);
   if (half) {
@@ -850,7 +855,7 @@ function makeTable(shape, tier) {
   }
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.4, H - 0.02, 24), DARKMETAL()); ped.position.y = (H - 0.02) / 2; g.add(ped);
   const apron = new THREE.Mesh(new THREE.CylinderGeometry(half ? R * 1.15 : R, (half ? R * 1.15 : R) - 0.05, 0.1, 64, 1, true, half ? -Math.PI / 2 : 0, half ? Math.PI : TAU), new THREE.MeshPhysicalMaterial({ map: woodTex(), roughness: 0.4, color: '#b49a88', clearcoat: 0.8, clearcoatRoughness: 0.18, side: THREE.DoubleSide }));
-  apron.position.y = H - 0.05; g.add(apron);
+  apron.position.y = H - 0.05; g.add(apron); g.userData.apron = apron.material;
   return g;
 }
 function makeLamp(main) {
@@ -872,13 +877,13 @@ function buildMain() {
   T.group.add(T.round, T.half);
   T.lamp = makeLamp(true); scene.add(T.lamp);
   // 조명: 반구광(아주 약하게) + 테이블 위 스포트(그림자) + 뒤쪽 테두리광 + 앞쪽 보조광
-  scene.add(new THREE.HemisphereLight('#ffe7c4', '#1a0b10', 0.35));
+  T.hemi = new THREE.HemisphereLight('#ffe7c4', '#1a0b10', 0.35); scene.add(T.hemi);
   const key = T.key = new THREE.SpotLight('#ffd9a8', 38, 9, 0.62, 0.55, 1.6);
   key.position.set(-0.6, 3.6, 0.9); key.target.position.set(0, 0.7, -0.2);
   key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.camera.near = 1; key.shadow.camera.far = 7;
   scene.add(key, key.target);
-  const rim = new THREE.DirectionalLight('#ffb070', 1.6); rim.position.set(0.5, 2.2, -3.5); scene.add(rim);
-  const fill = new THREE.DirectionalLight('#9fb6ff', 0.35); fill.position.set(2.5, 1.6, 2.5); scene.add(fill);
+  const rim = T.rim = new THREE.DirectionalLight('#ffb070', 1.6); rim.position.set(0.5, 2.2, -3.5); scene.add(rim);
+  const fill = T.fill = new THREE.DirectionalLight('#9fb6ff', 0.35); fill.position.set(2.5, 1.6, 2.5); scene.add(fill);
   // 내 자리 얼굴을 비추는 약한 전구(테이블 위 촛불 같은 느낌)
   const me = new THREE.PointLight('#ffc98a', 1.3, 2.4, 2); me.position.set(0, 1.25, 0.75); scene.add(me);
   // 관찰 창(층 2)에서도 같은 조명을 쓴다
@@ -1342,6 +1347,7 @@ function resize() {
 
 // ================= 공개 API (CL.stage) =================
 function setFelt(tier, half) {
+  ST.tier = tier;
   const tex = feltTex(tier, false);
   T.round.userData.felt.map = tex; T.round.userData.felt.needsUpdate = true;
   T.half.userData.felt.map = tex; T.half.userData.felt.needsUpdate = true;
@@ -1359,7 +1365,38 @@ function spawnLobbyNPCs() {
   ids.slice(0, 3).forEach((ch, k) => { const c = makeChar(ch); placeChar(c, seats[k].x, seats[k].z); c.setFan(5); scene.add(c.root); ST.lobbyNPC.push(c); });
 }
 
+// ================= 테마(js/theme.js) =================
+// 펠트·레일·장식 금속·조명·안개·칩 색·카드 뒷면을 테마 값으로 바꾼다(게임 규칙과 무관)
+function applyTheme(t) {
+  if (!t || !T.round) return;
+  FELT = t.felt.slice(); FELT_LINE = t.feltLine;
+  for (const k in feltCache) { feltCache[k].dispose(); delete feltCache[k]; }
+  for (const tb of [T.round, T.half]) {
+    const u = tb.userData;
+    u.felt.sheenColor.set(t.sheen);
+    u.rail.color.set(t.rail); u.rail.roughness = t.railRough; u.rail.clearcoat = t.railCoat;
+    u.apron.color.set(t.apron);
+    u.led.visible = !!t.led; if (t.led) u.led.material.color.set(t.led).multiplyScalar(2.2);
+  }
+  const g = GOLD(); g.color.set(t.metal); g.roughness = t.metalRough;
+  T.hemi.color.set(t.hemi[0]); T.hemi.groundColor.set(t.hemi[1]); T.hemi.intensity = t.hemi[2];
+  T.key.color.set(t.key[0]); T.key.intensity = t.key[1];
+  T.rim.color.set(t.rim[0]); T.rim.intensity = t.rim[1];
+  T.fill.color.set(t.fill[0]); T.fill.intensity = t.fill[1];
+  if (scene.fog) { scene.fog.color.set(t.fog[0]); scene.fog.density = t.fog[1]; }
+  renderer.toneMappingExposure = t.exposure;
+  t.chips.forEach((c, i) => { if (CHIP_COL[i]) CHIP_COL[i][0] = c; });
+  // 카드 뒷면(아틀라스의 첫 칸 4개)을 다시 그린다
+  if (atlasTex) {
+    const g2 = atlasTex.image.getContext('2d');
+    for (let si = 0; si < 4; si++) { g2.save(); g2.translate(0, si * CH); g2.clearRect(0, 0, CW, CH); g2.beginPath(); g2.roundRect(3, 3, CW - 6, CH - 6, 14); cardBack(g2); g2.restore(); }
+    atlasTex.needsUpdate = true;
+  }
+  // 지금 보이는 펠트도 새 색으로
+  setFelt(ST.tier || 0, T.half.visible);
+}
 const stage = {
+  applyTheme,
   active: false, THREE,
   perf() { return { quality, frame: stats(perf.frames), gpu: perf.gpuSupported ? stats(perf.gpu) : '미측정(GPU 타이머 확장 없음)', drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs ? renderer.info.programs.length : null }; },
   setQuality, portrait,
@@ -1661,6 +1698,7 @@ function init() {
   renderer.compile(scene, camera);
   composer.render(0.016);
   scene.remove(warm.root); T.cards[0].visible = false; clearChips();
+  if (CL.theme) applyTheme(CL.theme.cur);
   stage.active = true;
   running = true;
   document.body.classList.add('three');

@@ -5,6 +5,7 @@
 
   // o: {title, room, opps:[actor], me: actor|null, dealer: actor|null, trueVal: ()=>number, onLeave: async ()=>bool}
   function build(o) {
+    if (CL.theme) CL.theme.pick(); // 테이블에 앉을 때마다 아트 테마를 새로 뽑는다
     const app = document.getElementById('app');
     const three = !!(CL.stage && CL.stage.active);
     const emo = CL.Psych.EMOJI.map(([k, e]) => `<button class="emo" data-k="${k}" aria-label="${window.CardLoungeFaces.EXPRESSIONS[k].label}"><span>${e}</span><small>${window.CardLoungeFaces.EXPRESSIONS[k].label}</small></button>`).join('');
