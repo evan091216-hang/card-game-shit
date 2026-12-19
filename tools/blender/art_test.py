@@ -14,26 +14,26 @@ HDRI_DIR = os.path.join(HERE, '..', '..', 'assets_src', 'hdri')
 
 S = {
     'montecarlo': dict(  # 클래식 몬테카를로: 숲초록 펠트, 마호가니, 황동, 아이보리, 따뜻한 텅스텐
-        felt=(0.020, 0.115, 0.060), rail=(0.055, 0.022, 0.012), rail_rough=0.42,
+        felt=(0.012, 0.075, 0.038), rail=(0.055, 0.022, 0.012), rail_rough=0.42,
         wood=((0.16, 0.045, 0.02), (0.07, 0.016, 0.007)), metal=(0.95, 0.72, 0.38), metal_rough=0.3,
         line=(0.85, 0.68, 0.36),
         chips=[(0.92, 0.88, 0.78), (0.42, 0.05, 0.06), (0.05, 0.10, 0.28), (0.05, 0.05, 0.05), (0.80, 0.60, 0.20)],
-        back=(0.38, 0.04, 0.06), light=(1.0, 0.76, 0.52), power=300, spot=1.3, hdri='warm_bar_2k.hdr', hdri_s=0.45,
+        back=(0.38, 0.04, 0.06), light=(1.0, 0.76, 0.52), power=300, spot=0.95, hdri='warm_bar_2k.hdr', hdri_s=0.3,
         led=None, haze=0.0, floor=(0.09, 0.025, 0.02)),
     'vegas': dict(  # 모던 라스베이거스 하이롤러: 짙은 로열블루 펠트, 검은 래커, 샴페인 골드, LED
-        felt=(0.012, 0.035, 0.16), rail=(0.012, 0.012, 0.014), rail_rough=0.25,
+        felt=(0.006, 0.018, 0.09), rail=(0.012, 0.012, 0.014), rail_rough=0.25,
         wood=((0.018, 0.018, 0.02), (0.008, 0.008, 0.01)), metal=(0.98, 0.86, 0.62), metal_rough=0.18,
         line=(0.95, 0.85, 0.6),
         chips=[(0.95, 0.95, 0.95), (0.85, 0.08, 0.12), (0.06, 0.45, 0.85), (0.08, 0.6, 0.3), (0.05, 0.05, 0.06)],
-        back=(0.04, 0.04, 0.05), light=(1.0, 0.93, 0.85), power=380, spot=1.1, hdri='warm_restaurant_night_2k.hdr', hdri_s=0.6,
+        back=(0.04, 0.04, 0.05), light=(1.0, 0.93, 0.85), power=380, spot=1.0, hdri='warm_restaurant_night_2k.hdr', hdri_s=0.4,
         led=(0.9, 0.55, 0.15), haze=0.0, floor=(0.02, 0.02, 0.03)),
     'noir': dict(  # 느와르 지하 클럽: 옥스블러드 펠트, 검은 가죽, 낡은 구리, 단일 펜던트, 연기
-        felt=(0.13, 0.018, 0.02), rail=(0.018, 0.012, 0.010), rail_rough=0.55,
+        felt=(0.075, 0.009, 0.011), rail=(0.018, 0.012, 0.010), rail_rough=0.55,
         wood=((0.05, 0.03, 0.018), (0.018, 0.010, 0.006)), metal=(0.80, 0.45, 0.30), metal_rough=0.42,
         line=(0.75, 0.55, 0.35),
         chips=[(0.78, 0.74, 0.64), (0.10, 0.10, 0.10), (0.30, 0.04, 0.04), (0.16, 0.20, 0.14), (0.55, 0.38, 0.18)],
-        back=(0.06, 0.06, 0.07), light=(1.0, 0.70, 0.42), power=420, spot=0.75, hdri='warm_bar_2k.hdr', hdri_s=0.12,
-        led=None, haze=0.035, floor=(0.02, 0.016, 0.014)),
+        back=(0.06, 0.06, 0.07), light=(1.0, 0.70, 0.42), power=420, spot=0.62, hdri='warm_bar_2k.hdr', hdri_s=0.08,
+        led=None, haze=0.09, floor=(0.02, 0.016, 0.014)),
 }[STYLE]
 
 # ---------- 기본 설정 ----------
@@ -52,8 +52,10 @@ sc.render.resolution_y = WIDTH * 9 // 16
 sc.render.film_transparent = False
 try: sc.view_settings.view_transform = 'AgX'
 except Exception: pass
-try: sc.view_settings.look = 'AgX - Medium High Contrast'
-except Exception: pass
+for lk in ('AgX - Medium High Contrast', 'Medium High Contrast'):
+    try: sc.view_settings.look = lk; break
+    except Exception: pass
+sc.view_settings.exposure = -0.6
 sc.render.image_settings.file_format = 'PNG'
 
 def inp(node, names, val):
@@ -100,16 +102,16 @@ def chip_mat(name, base, stripe):
     nt.links.new(tc.outputs['Object'], sep.inputs['Vector'])
     at = nt.nodes.new('ShaderNodeMath'); at.operation = 'ARCTAN2'
     nt.links.new(sep.outputs['Y'], at.inputs[0]); nt.links.new(sep.outputs['X'], at.inputs[1])
-    mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = 6 / math.pi
+    mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = 3 / math.pi
     nt.links.new(at.outputs[0], mul.inputs[0])
     fr = nt.nodes.new('ShaderNodeMath'); fr.operation = 'FRACT'; nt.links.new(mul.outputs[0], fr.inputs[0])
-    gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = 0.62
+    gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = 0.8
     nt.links.new(fr.outputs[0], gt.inputs[0])
     # 반지름(정규화) → 가장자리 링
     ln = nt.nodes.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'
     cm = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(sep.outputs['X'], cm.inputs['X']); nt.links.new(sep.outputs['Y'], cm.inputs['Y'])
     nt.links.new(cm.outputs['Vector'], ln.inputs[0])
-    ring = nt.nodes.new('ShaderNodeMath'); ring.operation = 'GREATER_THAN'; ring.inputs[1].default_value = 0.78 * CH_R
+    ring = nt.nodes.new('ShaderNodeMath'); ring.operation = 'GREATER_THAN'; ring.inputs[1].default_value = 0.84 * CH_R
     nt.links.new(ln.outputs['Value'], ring.inputs[0])
     both = nt.nodes.new('ShaderNodeMath'); both.operation = 'MULTIPLY'
     nt.links.new(gt.outputs[0], both.inputs[0]); nt.links.new(ring.outputs[0], both.inputs[1])
@@ -172,9 +174,9 @@ add(bpy.context.object, wood_mat('apron', *S['wood']))
 bpy.ops.mesh.primitive_torus_add(major_radius=R * 0.62, minor_radius=0.0025, major_segments=160, minor_segments=6, location=(0, 0, TOP + 0.0005))
 add(bpy.context.object, mat('line', S['line'], rough=0.7))
 if S['led']:
-    bpy.ops.mesh.primitive_torus_add(major_radius=R + 0.07, minor_radius=0.006, major_segments=160, minor_segments=8, location=(0, 0, TOP - 0.11))
+    bpy.ops.mesh.primitive_torus_add(major_radius=R - 0.03, minor_radius=0.004, major_segments=160, minor_segments=8, location=(0, 0, TOP + 0.001))
     led = bpy.context.object; m = mat('led', (0, 0, 0)); b = m.node_tree.nodes['Principled BSDF']
-    inp(b, ['Emission Color', 'Emission'], (*S['led'], 1)); inp(b, 'Emission Strength', 14.0); add(led, m)
+    inp(b, ['Emission Color', 'Emission'], (*S['led'], 1)); inp(b, 'Emission Strength', 5.0); add(led, m)
 
 # ---------- 칩 ----------
 CH_R, CH_H = 0.0195, 0.0034
@@ -209,13 +211,13 @@ def card(x, y, rot, up=False):
     o.data.materials.append(face if up else cm)
     return o
 for i in range(5):
-    c = card(-0.17 + i * 0.07, 0.2, random.uniform(-0.03, 0.03), up=i < 3)
+    c = card(-0.17 + i * 0.07, 0.02, random.uniform(-0.02, 0.02), up=i < 3)
 # 앞면 카드에 글자(A, K, 7)
 for i, (t, red) in enumerate([('A', False), ('K', True), ('7', True)]):
-    bpy.ops.object.text_add(location=(-0.17 + i * 0.07 - 0.02, 0.2 + 0.022, TOP + 0.0011))
-    tx = bpy.context.object; tx.data.body = t; tx.data.size = 0.03
+    bpy.ops.object.text_add(location=(-0.17 + i * 0.07 - 0.024, 0.02 + 0.012, TOP + 0.0012))
+    tx = bpy.context.object; tx.data.body = t; tx.data.size = 0.032; tx.data.extrude = 0.0001
     tx.data.materials.append(mat('ink' + t, (0.55, 0.03, 0.04) if red else (0.02, 0.02, 0.02), rough=0.4))
-card(-0.05, -0.47, 0.18); card(0.0, -0.475, -0.08)  # 내 패 두 장(뒷면)
+card(-0.05, -0.47, 0.18); c2 = card(0.0, -0.475, -0.08); c2.location.z += 0.0009  # 내 패 두 장(뒷면)
 
 # ---------- 바닥·환경 ----------
 bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, 0))
@@ -240,9 +242,9 @@ def light(kind, loc, energy, color, size=0.3, rot=(0, 0, 0), spot=None):
     if kind == 'SPOT': ld.spot_size = spot or 1.2; ld.spot_blend = 0.55; ld.shadow_soft_size = size
     o = bpy.data.objects.new(kind, ld); o.location = loc; o.rotation_euler = rot; sc.collection.objects.link(o)
     return o
-light('SPOT', (0, 0, 2.25), S['power'], S['light'], size=0.18, spot=S['spot'])
-light('AREA', (0.0, 1.9, 1.7), 60, (0.75, 0.82, 1.0), size=1.2, rot=(math.radians(-60), 0, 0))  # 뒤쪽 림
-light('AREA', (-1.6, -1.2, 1.5), 25, S['light'], size=1.5, rot=(math.radians(55), 0, math.radians(-50)))  # 약한 채움
+light('SPOT', (0, -0.1, 2.25), S['power'], S['light'], size=0.18, spot=S['spot'])
+light('AREA', (0.0, 1.9, 1.7), 40, (0.75, 0.82, 1.0), size=1.2, rot=(math.radians(-60), 0, 0))  # 뒤쪽 림
+light('AREA', (-1.6, -1.2, 1.5), 6, S['light'], size=1.5, rot=(math.radians(55), 0, math.radians(-50)))  # 약한 채움
 if S['haze']:
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 1.6)); hz = bpy.context.object; hz.scale = (1.6, 1.6, 1.6)
     hm = bpy.data.materials.new('haze'); hm.use_nodes = True; nt = hm.node_tree
