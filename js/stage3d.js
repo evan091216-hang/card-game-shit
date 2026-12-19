@@ -1543,6 +1543,13 @@ const stage = {
     if (el) ST.labels.set(newA.uid, el);
     n.root.scale.setScalar(0.01); tween(500, k => n.root.scale.setScalar(easeOut(k)));
   },
+  // 자리에서 사라지기(홀덤 파산): 작아지며 사라진 뒤 정리
+  remove(a) {
+    const c = ST.chars.get(a.uid); if (!c) return;
+    ST.chars.delete(a.uid); ST.labels.delete(a.uid);
+    if (ST.focus === a) ST.focus = null;
+    tween(450, k => c.root.scale.setScalar(Math.max(0.001, 1 - k * k)), () => { disposeChar(c); renderer.shadowMap.needsUpdate = true; });
+  },
   focus(a) { ST.focus = a || null; },
   // 화면 좌표(clientX/Y)에 있는 사람의 uid. 머리~가슴 영역을 화면에 투영해 가장 가까운 사람을 고른다
   pick(x, y) {

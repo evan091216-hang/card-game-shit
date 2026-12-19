@@ -663,3 +663,6 @@ html.reduced .emojis.cool::after { animation-duration: var(--cool, 5000ms) !impo
   .table-screen.three .actions .amt-row .btn { flex: 0 0 auto; padding: 0 8px; }
   .table-screen.three .actions .amt-in { min-height: 44px; font-size: 15px; }
 }
+
+/* 파산해서 떠나는 좌석 */
+.seat.leaving { transition: opacity .45s ease, transform .45s ease; opacity: 0 !important; pointer-events: none; }

@@ -101,6 +101,14 @@
       if (three) CL.stage.replace(oldA, newA, nel);
       return nel;
     }
+    // 좌석을 없앤다(홀덤 파산). 관찰 중이던 사람이면 남은 사람으로 바꾼다
+    function removeSeat(a) {
+      const el = seats.get(a.uid); seats.delete(a.uid);
+      if (three) CL.stage.remove(a);
+      if (el) { el.classList.add('leaving'); setTimeout(() => el.remove(), 450); }
+      if (o.opps) { const k = o.opps.indexOf(a); if (k >= 0) o.opps.splice(k, 1); }
+      if (focused === a) focus((o.opps || []).find(x => seats.has(x.uid)) || null);
+    }
     function setOut(a, out) { const el = seats.get(a.uid); if (el) el.classList.toggle('out', !!out); }
     function money(html) { els.money.innerHTML = html; }
 
@@ -158,7 +166,7 @@
       bj: (d, hide, hands) => st() && st().bj(d, hide, hands),
       clear: () => st() && st().clearTable(),
     };
-    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions, fx, replaceSeat, three };
+    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions, fx, replaceSeat, removeSeat, three };
   }
 
   function helpHTML(key) {
