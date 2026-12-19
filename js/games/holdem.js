@@ -181,9 +181,11 @@
         L.check ? { label: '체크', value: { type: 'check' }, primary: true } : { label: `콜 ${U.fmt(L.toCall)}${L.toCall >= st.P[0].chips ? ' (올인)' : ''}`, value: { type: 'call' }, primary: true }];
       if (L.canRaise) {
         const word = st.cur === 0 ? '벳' : '레이즈';
-        const tos = [L.minTo, st.cur + Math.round((pot + L.toCall) * 0.5 / R.bb) * R.bb, st.cur + Math.round((pot + L.toCall) / R.bb) * R.bb]
-          .filter(v => v >= L.minTo && v < L.maxTo);
-        [...new Set(tos)].slice(0, 3).forEach(v => btns.push({ label: `${word} ${U.fmt(v)}`, value: { type: 'raise', to: v } }));
+        // 금액은 직접 적는다(최소 레이즈 ~ 올인). 처음 값은 팟의 절반쯤
+        if (L.minTo < L.maxTo) {
+          const half = st.cur + Math.round((pot + L.toCall) * 0.5 / R.sb) * R.sb;
+          btns.push({ amount: { min: L.minTo, max: L.maxTo, step: R.sb, word, value: Math.min(L.maxTo, Math.max(L.minTo, half)) }, value: { type: 'raise' } });
+        }
         btns.push({ label: `올인 ${U.fmt(L.maxTo)}`, value: { type: 'raise', to: L.maxTo }, cls: 'danger' });
       }
       return T.ask(btns);

@@ -648,3 +648,18 @@ body.three .room b { color: var(--brass-hi); }
 .emojis.cool::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -5px; height: 3px; border-radius: 2px; background: var(--gold, #d9b45f); transform-origin: left; animation: emo-cool var(--cool, 5000ms) linear forwards; pointer-events: none; }
 @keyframes emo-cool { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 html.reduced .emojis.cool::after { animation-duration: var(--cool, 5000ms) !important; }
+
+/* 홀덤 금액 직접 입력: [금액 칸][레이즈] 아래에 범위 */
+.actions .amt-box { flex: 2 1 150px; max-width: 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.actions .amt-row { display: flex; gap: 4px; }
+.actions .amt-row .btn { flex: 0 0 auto; max-width: none; padding: 0 10px; }
+.actions .amt-in { flex: 1 1 0; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--cream, #f3e9d2); font: inherit; font-size: 16px; font-weight: 700; text-align: center; padding: 0 6px; -moz-appearance: textfield; }
+.actions .amt-in::-webkit-outer-spin-button, .actions .amt-in::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.actions .amt-in:focus { outline: none; border-color: var(--gold, #d9b45f); box-shadow: 0 0 0 2px rgba(217,180,95,.3); }
+.actions .amt-in.bad { border-color: #e5533d; }
+.actions .amt-range { font-size: 10px; line-height: 1.1; color: var(--muted); text-align: center; white-space: nowrap; }
+@media (min-width: 640px) and (min-aspect-ratio: 5/4) and (max-height: 560px) {
+  .table-screen.three .actions .amt-box { flex: 2.2 1 0; }
+  .table-screen.three .actions .amt-row .btn { flex: 0 0 auto; padding: 0 8px; }
+  .table-screen.three .actions .amt-in { min-height: 44px; font-size: 15px; }
+}

@@ -107,13 +107,33 @@
     // 버튼 묶음을 띄우고 고른 값을 돌려준다
     function ask(buttons) {
       return new Promise(resolve => {
-        els.actions.innerHTML = buttons.map((b, i) => `<button class="btn${b.primary ? ' primary' : ''}${b.cls ? ' ' + b.cls : ''}" data-i="${i}"${b.disabled ? ' disabled' : ''}>${b.label}</button>`).join('');
+        // b.amount = {min, max, step, word}: 금액을 직접 적는 칸(아래에 범위만 표시). 고른 값은 b.value(to)로 돌려준다
+        const html = (b, i) => b.amount
+          ? `<div class="amt-box"><div class="amt-row"><input class="amt-in" type="number" inputmode="numeric" min="${b.amount.min}" max="${b.amount.max}" step="${b.amount.step || 1}" value="${b.amount.value || b.amount.min}" aria-label="${b.amount.word} 금액">
+             <button class="btn${b.primary ? ' primary' : ''}" data-i="${i}">${b.amount.word}</button></div><small class="amt-range">${U.fmt(b.amount.min)} ~ ${U.fmt(b.amount.max)}</small></div>`
+          : `<button class="btn${b.primary ? ' primary' : ''}${b.cls ? ' ' + b.cls : ''}" data-i="${i}"${b.disabled ? ' disabled' : ''}>${b.label}</button>`;
+        els.actions.innerHTML = buttons.map(html).join('');
+        const done = (i, v) => { CL.sound.click(); els.actions.onclick = null; els.actions.innerHTML = ''; resolve(v); };
+        const amountOf = (b, input) => {
+          const a = b.amount, raw = Math.round(+String(input.value).replace(/[^0-9]/g, ''));
+          if (!raw) return null;
+          return Math.max(a.min, Math.min(a.max, raw));
+        };
         els.actions.onclick = e => {
           const t = e.target.closest('button'); if (!t || t.disabled) return;
-          CL.sound.click();
-          els.actions.onclick = null; els.actions.innerHTML = '';
-          resolve(buttons[+t.dataset.i].value);
+          const b = buttons[+t.dataset.i];
+          if (!b.amount) return done(+t.dataset.i, b.value);
+          const input = t.closest('.amt-box').querySelector('.amt-in'), v = amountOf(b, input);
+          if (v == null) { input.focus(); return; }
+          input.value = v;
+          done(+t.dataset.i, Object.assign({}, b.value, { to: v }));
         };
+        els.actions.querySelectorAll('.amt-in').forEach(inp => {
+          inp.addEventListener('focus', () => inp.select()); // 누르면 바로 새로 적을 수 있게
+          inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.closest('.amt-box').querySelector('button').click(); });
+          // 범위 밖으로 적으면 칸을 빨갛게(누르면 범위 안으로 맞춘다)
+          inp.addEventListener('input', () => { const v = +inp.value; inp.classList.toggle('bad', !!inp.value && (v < +inp.min || v > +inp.max)); });
+        });
       });
     }
     function clearActions() { els.actions.onclick = null; els.actions.innerHTML = ''; }

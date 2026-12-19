@@ -288,7 +288,9 @@
     const potOdds = L.toCall / (pot + L.toCall || 1);
     const r = Math.random();
     const bbs = st.bb;
-    const sizeTo = frac => Math.round((st.cur + Math.max(st.minRaise, (pot + L.toCall) * frac)) / bbs) * bbs;
+    // 크기는 고정 비율이 아니라 매번 조금씩 다르게(±18%, 공격적일수록 크게), 스몰 블라인드 단위로 반올림
+    const unit = st.sb || bbs;
+    const sizeTo = frac => { const f = frac * (0.82 + 0.36 * Math.random()) * (0.9 + 0.2 * (pers.aggr == null ? 0.5 : pers.aggr)); return Math.round((st.cur + Math.max(st.minRaise, (pot + L.toCall) * f)) / unit) * unit; };
     const raiseTo = frac => ({ type: 'raise', to: Math.min(L.maxTo, Math.max(L.minTo, sizeTo(frac))) });
     const passive = () => (L.check ? { type: 'check' } : { type: 'fold' });
     const call = () => (L.check ? { type: 'check' } : { type: 'call' });
