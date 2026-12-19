@@ -150,7 +150,9 @@
         if (i > 0) {
           if (a.type === 'raise' && st.cur > wasCur) {
             if (put > H.potSize(st) * 0.45 && U.rand() < 0.5) Ps.line(actor, 'bluff');
-            leak(i, H.strength(st, i, 60), 0.65);
+            const sNow = H.strength(st, i, 60);
+            if (p.chips > 0) Ps.cover(actor, sNow >= 0.5); // 겉 표정 연기(보이기만, AI 읽기와 무관)
+            leak(i, sNow, 0.65);
             if (st.P[0] && !st.P[0].folded && U.rand() < 0.12) Ps.line(actor, 'tease');
           }
           Ps.drain(actor, 0.25, progress);

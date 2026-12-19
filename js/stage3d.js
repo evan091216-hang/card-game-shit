@@ -987,7 +987,7 @@ function upgradeChars() {
 const DEALER_REST = { r: [-0.17, 0.8, 0.3], l: [0.17, 0.8, 0.3], tw: -0.9 };
 // 카메라 연출: push = 보는 곳 쪽으로 다가가는 비율, look = 시선을 끌어당길 곳(월드), w = 스프링 빠르기
 function camFx(kind, ms, o) {
-  if (ST.mode !== 'game') return;
+  if (ST.mode !== 'game' || motionLow()) return;
   const cur = ST.camFx;
   // 쇼다운·올인 연출 중에는 '내 차례' 같은 약한 연출이 덮어쓰지 않는다
   const rank = { myturn: 1, win: 2, showdown: 3, allin: 3 };
@@ -1301,7 +1301,7 @@ function frame(t) {
   spr(ST.camPos, ST.camVel, _v2, w); spr(ST.camTgt, ST.camTgtVel, _v3, w * 1.3);
   camera.position.copy(ST.camPos);
   // 손에 든 듯한 아주 작은 흔들림(3mm 안팎), 책상 쾅은 줄어드는 노이즈 흔들림
-  camera.position.x += vnoise(t * 0.00031) * 0.003; camera.position.y += vnoise(t * 0.00027 + 50) * 0.002;
+  if (!motionLow()) { camera.position.x += vnoise(t * 0.00031) * 0.003; camera.position.y += vnoise(t * 0.00027 + 50) * 0.002; }
   if (ST.shakeT > 0) { ST.shakeT = Math.max(0, ST.shakeT - dt * 2.2); const k = ST.shakeT * ST.shakeT; camera.position.x += vnoise(t * 0.011) * 0.022 * k; camera.position.y += vnoise(t * 0.013 + 9) * 0.016 * k; }
   camera.lookAt(ST.camTgt);
   // 캐릭터
@@ -1378,7 +1378,11 @@ function stats(arr) {
 }
 // 느리면 자동으로 품질을 낮춘다(블룸 끄기 → 해상도 낮추기)
 let qCheckAt = 0;
+// 설정 '그래픽 품질': auto(느리면 낮춤) | high | low
+const gfxPref = () => { try { return localStorage.getItem('cl.gfx') || 'auto'; } catch (e) { return 'auto'; } };
+const motionLow = () => !!(CL.motion && CL.motion.reduced());
 function autoQuality(t) {
+  if (gfxPref() !== 'auto') return;
   if (!qCheckAt) qCheckAt = t + 4000;
   if (t < qCheckAt || perf.frames.length < 90) return;
   qCheckAt = t + 4000;
@@ -1459,6 +1463,7 @@ const stage = {
   active: false, THREE,
   perf() { return { quality, frame: stats(perf.frames), gpu: perf.gpuSupported ? stats(perf.gpu) : '미측정(GPU 타이머 확장 없음)', drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs ? renderer.info.programs.length : null }; },
   setQuality, portrait,
+  setGfx(p) { const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) < 600; setQuality(p === 'auto' ? (mobile ? 'medium' : 'high') : p); },
   // 개발용: 모델 하나의 초상을 큰 크기로 찍는다 (tools에서 사진 파일을 만들 때)
   _portraitOf(model, ch, W, H) { return new Promise(res => { if (!PORT.scene) portSetup(); PORT.queue.push({ key: 'gen|' + model, ch, expr: 'poker', model, cb: res, W, H }); }); },
   // 로비: 라운지를 천천히 돌아보는 카메라, 메인 테이블에는 손님 몇 명
@@ -1529,6 +1534,22 @@ const stage = {
     n.root.scale.setScalar(0.01); tween(500, k => n.root.scale.setScalar(easeOut(k)));
   },
   focus(a) { ST.focus = a || null; },
+  // 화면 좌표(clientX/Y)에 있는 사람의 uid. 머리~가슴 영역을 화면에 투영해 가장 가까운 사람을 고른다
+  pick(x, y) {
+    const W = window.innerWidth, H = window.innerHeight; let best = 0, bd = 1e9;
+    const list = [...ST.chars.entries()].filter(([uid]) => !ST.me || uid !== ST.me.uid);
+    if (ST.dealer && ST.dealer.actor) list.push([ST.dealer.actor.uid, ST.dealer]);
+    for (const [uid, c] of list) {
+      c.worldHead(_v); _v.project(camera); if (_v.z > 1) continue;
+      const hx = (_v.x * 0.5 + 0.5) * W, hy = (-_v.y * 0.5 + 0.5) * H;
+      c.worldHead(_v); _v.y -= 0.6; _v.project(camera);
+      const by = (-_v.y * 0.5 + 0.5) * H, span = Math.max(30, by - hy), half = span * 0.5;
+      const dx = Math.abs(x - hx), dy = y < hy - half * 0.5 ? hy - half * 0.5 - y : y > by ? y - by : 0;
+      if (dx > half || dy > 0) continue;
+      if (dx < bd) { bd = dx; best = uid; }
+    }
+    return best;
+  },
   turn(a) {
     ST.turnUid = a ? a.uid : 0;
     // 내 차례: 살짝 다가가며 내려다본다. 남의 차례가 오면 '내 차례' 연출만 풀린다
@@ -1747,8 +1768,8 @@ function init() {
   renderer = new THREE.WebGLRenderer({ antialias: (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance', alpha: false });
   if (!renderer.capabilities.isWebGL2) throw new Error('WebGL2 초기화에 실패했어요.');
   const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) < 600;
-  quality = mobile ? 'medium' : 'high';
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.5));
+  quality = gfxPref() === 'high' ? 'high' : gfxPref() === 'low' ? 'low' : (mobile ? 'medium' : 'high');
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : quality === 'low' ? 1 : 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -1781,6 +1802,7 @@ function init() {
   composer.render(0.016);
   scene.remove(warm.root); T.cards[0].visible = false; clearChips();
   if (CL.theme) applyTheme(CL.theme.cur);
+  if (quality === 'low') setQuality('low'); // 설정에서 낮음을 골랐으면 그림자 해상도도 낮춘다
   stage.active = true;
   running = true;
   document.body.classList.add('three');

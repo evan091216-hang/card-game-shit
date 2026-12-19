@@ -83,7 +83,17 @@ CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome python3 tests/e2e.py
   - flyCard: 수평은 한 곡선, 높이는 0.8에 닿고 남은 거리 미끄러짐 + 3.5mm 톡. 출발 들림, 공중 미세 기울기, 방향 살짝 지나쳤다 복귀, 뒤집기는 닿기 전 끝. 궤적 그래프 docs/art/motion3_card_curve.png.
   - 칩: 낱개마다 길이·높이·시간차 다름, 착지 후 settleChip(톡 튀고 기우뚱, 인스턴스 기울기). 팟 가져가기는 낮게 쓸어 오기.
   - 카메라: 임계 감쇠 스프링(camVel), camFx 연출(myturn·showdown·allin·win, 우선순위), 3mm 손떨림, 쾅은 노이즈 흔들림. 홀덤 올인은 T.fx.allin(연출만).
-- 다음: 4단계(UI 디자인 시스템·로비·슬롯), 그래픽/모션 품질 설정.
+- 4단계(UI, 용량 +약 10KB: css +130줄, js +180줄, 새 파일 없음):
+  - 모션 토큰(--dur-fast/--dur/--dur-emph, --ease-*) + 테마별 값, html.reduced. JS: CL.motion, CL.countUp, 화면 들어올 때 MutationObserver로 .enter.
+  - 가로 레이아웃: 타이틀(.title-left 유리판 + 실사 초상), 로비, 테이블 고르기(.setup-main/.setup-side), 슬롯(.slot-main/.slot-side).
+  - 슬롯: 띠 릴(STRIP_HTML, translateY), 기대감→감속→반동, 당첨 줄 반짝, 코인 카운트업. 확률·로직 그대로.
+  - 설정: 그래픽(auto/high/low, localStorage cl.gfx), 모션(full/reduced, cl.motion). 저장 구조는 안 건드림.
+- 심리전 표현(사용자 요청, 근거 tests/psych_sim.js):
+  - 표정 연기 버튼 쿨다운 5초(EMOJI_COOL). 연타하면 AI 읽기 점수가 77% 포화·실패 누적 → 4초부터 포화 28%(1번 누를 때와 같음), 5초면 결정 한 번에 2번까지.
+  - 숨은 속마음: 패 수준(trueVal) → 자신감/불안/담담함(baseOf). 화면엔 안 보이고, 표정 관리 실패 때 그게 드러난다(문구도 그에 맞춤). 성공 확률 공식(0.3+0.7·포커/100)은 그대로.
+  - AI 겉 표정(Psych.cover): 홀덤 레이즈 때 자신만만/무표정/초조 중 하나를 연기. 표시만, tellLog에 안 남김(AI 밸런스 불변). 겉 표정만으로 맞히는 비율 등급0 74% → 등급2·3 60%(=찍기).
+  - 미세 표정 최소 보이는 세기 0.35 → 0.55(VIS0, 표시만).
+  - 관찰 대상 바꾸기: 이름표 누르기 또는 3D에서 사람 누르기(CL.stage.pick: 머리~가슴 화면 투영). 딜러도 관찰 가능. 블랙잭은 시작부터 딜러 얼굴을 관찰 창에.
 
 ## 6. 남은 자잘한 것
 - (해결) 이름표 겹침 → 옆으로 밀고 엇갈리게. 블랙잭 딜러 손 → 테이블 가장자리에 손바닥을 얹음(IK + 아래팔 비틀기).

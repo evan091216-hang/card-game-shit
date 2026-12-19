@@ -26,6 +26,9 @@
     BLANK: '',
   };
   const symSVG = k => `<svg viewBox="0 0 60 60" class="sym">${SYM[k]}</svg>`;
+  // 릴 띠: 맨 위에 마지막 칸 하나, 아래에 처음 두 칸을 덧붙여 위·가운데·아래 세 줄이 늘 이어 보이게
+  const L = STRIP.length;
+  const STRIP_HTML = [STRIP[L - 1], ...STRIP, STRIP[0], STRIP[1]].map(k => `<div class="cell">${symSVG(k)}</div>`).join('');
   const NAME = { SEVEN: '7', BAR: 'BAR', BELL: '벨', LEMON: '레몬', CHERRY: '체리', BLANK: '빈칸' };
 
   function open() {
@@ -40,39 +43,65 @@
     app.innerHTML = `<section class="slot-screen">
       <header class="bar"><button class="btn" id="back">로비</button><h2>슬롯머신</h2><span class="coins" id="sCoins"></span></header>
       <div id="evBox">${evText()}</div>
+      <div class="slot-main">
       <p class="fine center">${relief ? `파산 구제 모드 · 무료 스핀 ${RELIEF_SPINS}번 (스핀마다 ${U.fmt(RELIEF_BET)}코인을 건 것으로 계산, 최소 ${U.fmt(RELIEF_MIN)}코인 보장)` : '일반 모드 · 평균 환수율 92%'}</p>
-      <div class="machine"><div class="reels">${[0, 1, 2].map(i => `<div class="reel" id="r${i}">${symSVG('SEVEN')}</div>`).join('')}</div><div class="payline"></div></div>
+      <div class="machine"><div class="reels">${[0, 1, 2].map(i => `<div class="reel" id="r${i}"><div class="strip">${STRIP_HTML}</div></div>`).join('')}</div><div class="payline"></div></div>
       <p class="slot-msg" id="sMsg">${relief ? `남은 무료 스핀 ${RELIEF_SPINS}번` : '베팅을 고르고 레버를 당기세요'}</p>
+      </div><div class="slot-side">
       ${relief ? '' : `<div class="chips center" id="bets">${BETS.map(b => `<button class="chip" aria-pressed="${b === bet}" data-b="${b}">${U.fmt(b)}</button>`).join('')}</div>`}
       <button class="btn primary big wide" id="spin">${relief ? '무료 스핀' : '레버 당기기'}</button>
       ${relief ? '' : `<button class="btn big wide gift-spin" id="free" ${P.freeSpins > 0 ? '' : 'hidden'}>선물 무료 스핀 · <span id="freeN">${P.freeSpins || 0}</span>회 남음</button>`}
       <details class="paytable"><summary>배당표</summary><table class="rec">
         ${Object.entries(PAY3).map(([k, v]) => `<tr><td>${NAME[k]} 세 개</td><td class="r">${v}배</td></tr>`).join('')}
         <tr><td>체리 두 개</td><td class="r">3배</td></tr><tr><td>체리 한 개</td><td class="r">1배(본전)</td></tr></table></details>
+      </div>
     </section>`;
     const $ = s => app.querySelector(s);
-    const upd = () => { $('#sCoins').textContent = U.fmt(CL.coins()); };
-    upd();
+    // 코인 숫자는 세어 올라가듯 바뀐다
+    let shownCoins = CL.coins();
+    const upd = () => { const c = CL.coins(); if (CL.countUp && c > shownCoins) CL.countUp($('#sCoins'), shownCoins, c); else $('#sCoins').textContent = U.fmt(c); shownCoins = c; };
+    $('#sCoins').textContent = U.fmt(shownCoins);
+    // 릴 위치(칸 단위). 처음엔 아무 데나
+    const pos = [0, 1, 2].map(() => Math.floor(Math.random() * L));
+    const place = (i, p) => { const r = $('#r' + i), sh = r.firstElementChild.firstElementChild.offsetHeight || 70; r.firstElementChild.style.transform = `translateY(${-(((p % L) + L) % L) * sh}px)`; };
+    pos.forEach((p, i) => place(i, p));
     $('#back').onclick = () => { if (!busy) { if (relief && spinsLeft > 0 && spinsLeft < RELIEF_SPINS) return CL.ui.toast('남은 무료 스핀을 모두 돌려 주세요'); CL.ui.lobby(); } };
     const bets = $('#bets');
     if (bets) bets.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b || busy) return; bet = +b.dataset.b; bets.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === b)); });
 
+    // 릴 연출(결과는 이미 정해짐): 살짝 위로 당겼다가(예비) 빠르게 돌고, 감속해서 조금 지나쳤다 제자리로 튕긴다
     async function animate(res) {
-      const reels = [0, 1, 2].map(i => $('#r' + i));
-      reels.forEach(r => r.classList.add('spinning'));
-      const t0 = performance.now();
-      await new Promise(done => {
-        const stopAt = [700, 1050, 1400];
-        const tick = () => {
-          const t = performance.now() - t0; let all = true;
-          reels.forEach((r, i) => {
-            if (t < stopAt[i] * (CL.state.settings.speed || 1)) { all = false; r.innerHTML = symSVG(STRIP[Math.floor(Math.random() * STRIP.length)]); }
-            else if (r.classList.contains('spinning')) { r.classList.remove('spinning'); r.innerHTML = symSVG(res[i]); CL.sound.card(); }
-          });
-          if (!all) { CL.sound.tick(); setTimeout(tick, 70); } else done();
-        };
-        tick();
+      const m = $('.machine'); m.classList.remove('win'); app.querySelectorAll('.cell.hit').forEach(c => c.classList.remove('hit'));
+      const K = CL.state.settings.speed || 1, T = [700, 1050, 1400].map(x => x * K);
+      const st = pos.slice(), fin = res.map((sym, i) => {
+        const cand = STRIP.map((k, j) => k === sym ? j : -1).filter(j => j >= 0), j = cand[Math.floor(Math.random() * cand.length)];
+        const turns = 2 + i; let f = Math.floor(st[i] / L) * L + j + turns * L; while (f - st[i] < turns * L) f += L; return f;
       });
+      const t0 = performance.now(); let lastTick = 0;
+      await new Promise(done => {
+        const frame = () => {
+          const t = performance.now() - t0; let all = true;
+          for (let i = 0; i < 3; i++) {
+            const u = Math.min(1, t / T[i]), D = fin[i] - st[i], A = 0.1, O = 0.22;
+            let p;
+            if (u < A) p = st[i] - 0.3 * Math.sin(Math.PI * u / A);                               // 예비: 살짝 거꾸로
+            else if (u < 0.9) { const w = (u - A) / (0.9 - A); p = st[i] + (D + O) * (1 - Math.pow(1 - w, 3)); }  // 돌다가 감속
+            else { const w = (u - 0.9) / 0.1; p = fin[i] + O * Math.cos(w * Math.PI) * Math.pow(1 - w, 1.5); } // 튕기며 제자리
+            if (u < 1) all = false; else p = fin[i];
+            if (pos[i] !== p) { if (u >= 1 && pos[i] !== fin[i]) CL.sound.card(); pos[i] = p; place(i, p); }
+          }
+          if (t - lastTick > 90 && !all) { lastTick = t; CL.sound.tick(); }
+          if (!all) requestAnimationFrame(frame); else done();
+        };
+        requestAnimationFrame(frame);
+      });
+      for (let i = 0; i < 3; i++) pos[i] = fin[i] % L;
+      // 당첨이면 기계가 빛나고 당첨 칸이 톡 튄다
+      const mult = payout(res);
+      if (mult > 0) {
+        m.classList.add('win');
+        res.forEach((k, i) => { if (mult >= 10 || k === 'CHERRY') { const cell = $('#r' + i).firstElementChild.children[(pos[i] % L) + 1]; if (cell) cell.classList.add('hit'); } });
+      }
     }
 
     // 관리자가 선물한 무료 스핀: 1회 = FREE_BET(1,000)코인을 건 것으로 계산, 코인은 나가지 않는다

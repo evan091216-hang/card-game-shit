@@ -63,7 +63,7 @@
         leaving = true; return finish();
       },
     });
-    T.focus(null);
+    T.focus(dealer); // 딜러 얼굴을 관찰 창에 크게
     const shoe = makeShoe(room.tier);
     const showMoney = () => T.money(`칩 <b>${U.fmt(chips)}</b>`);
     showMoney();

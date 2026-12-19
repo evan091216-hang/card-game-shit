@@ -54,18 +54,34 @@
       els.focus.querySelector('.focus-label').innerHTML = `<b>${U.esc(a.nick)}</b> 관찰 중${a.kind === 'ai' ? ` · ${CL.TIER_NAMES[a.tier]}` : ''}`;
       seats.forEach((el, uid) => el.classList.toggle('watching', uid === a.uid));
     }
+    // 관찰할 사람 바꾸기: 이름표(좌석)를 누르거나, 3D 무대에서 사람을 누르면 그 사람을 본다
+    const watchable = () => (o.opps || []).concat(o.dealer ? [o.dealer] : []);
+    function pickFocus(a) { if (!a || a === focused) return; CL.sound.click(); focus(a); log(`${a.nick}을(를) 관찰해요.`); }
     els.opps.addEventListener('click', e => {
       const s = e.target.closest('.seat'); if (!s) return;
-      const a = (o.opps || []).concat(o.dealer ? [o.dealer] : []).find(x => x.uid === +s.dataset.uid);
-      if (a && a.kind !== 'dealer') { CL.sound.click(); focus(a); }
+      pickFocus(watchable().find(x => x.uid === +s.dataset.uid));
     });
+    if (three) app.addEventListener('click', e => {
+      if (e.target.closest('button, a, input, select, .seat, .focus, .hand, .emojis, .tbar, .modal, .card')) return;
+      const uid = CL.stage.pick(e.clientX, e.clientY);
+      if (uid) pickFocus(watchable().find(x => x.uid === uid));
+    });
+    // 표정 연기: 누르면 쿨다운(CL.Psych.EMOJI_COOL) 동안 잠긴다. 실패하면 숨은 속마음(패 수준)이 드러난다
+    const emoBtns = () => els.emoji.querySelectorAll('.emo');
+    function coolEmoji(ms) {
+      els.emoji.classList.add('cool'); els.emoji.style.setProperty('--cool', ms + 'ms');
+      emoBtns().forEach(x => { x.disabled = true; });
+      clearTimeout(els.emoji._c); els.emoji._c = setTimeout(() => { els.emoji.classList.remove('cool'); emoBtns().forEach(x => { x.disabled = false; }); }, ms);
+    }
     els.emoji.addEventListener('click', e => {
-      const b = e.target.closest('.emo'); if (!b || !o.me) return;
+      const b = e.target.closest('.emo'); if (!b || !o.me || b.disabled) return;
+      const r = CL.Psych.emoji(o.me, b.dataset.k, o.trueVal ? o.trueVal() : 0);
+      if (!r) return;
       CL.sound.click();
-      const ok = CL.Psych.emoji(o.me, b.dataset.k, o.trueVal ? o.trueVal() : 0);
-      els.emoji.querySelectorAll('.emo').forEach(x => x.classList.toggle('on', x === b));
-      clearTimeout(els.emoji._t); els.emoji._t = setTimeout(() => els.emoji.querySelectorAll('.emo').forEach(x => x.classList.remove('on')), 3200);
-      if (!ok) log('표정 관리에 실패했어요. 속마음이 살짝 드러났어요.');
+      emoBtns().forEach(x => x.classList.toggle('on', x === b));
+      clearTimeout(els.emoji._t); els.emoji._t = setTimeout(() => emoBtns().forEach(x => x.classList.remove('on')), 3200);
+      coolEmoji(r.wait);
+      if (!r.ok) log(r.base === 'poker' ? '표정 관리에 실패했어요. 담담한 속마음이 그대로 보였어요.' : `표정 관리에 실패했어요. 감추던 ${r.name}이(가) 얼굴에 드러났어요.`);
     });
     app.querySelector('#tLeave').onclick = async () => { if (!o.onLeave || await o.onLeave()) { CL.ui.lobby(); } };
     app.querySelector('#tHelp').onclick = () => CL.ui.modal(helpHTML(o.help), [{ label: '닫기', value: true, primary: true }], { wide: true });

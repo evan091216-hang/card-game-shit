@@ -62,7 +62,7 @@
     if (stage()) stage().lobby();
     const O = CL.online, online = !!(O && O.ok);
     let mode = online ? 'signup' : 'guest';
-    app().innerHTML = `<section class="title-screen">
+    app().innerHTML = `<section class="title-screen"><div class="title-left">
       <h1>카드 라운지</h1>
       <p class="sub">원카드 · 블랙잭 · 홀덤 · 훌라. 상대의 표정을 읽는 카드 심리전.</p>
       ${online ? `<div class="acct">
@@ -73,6 +73,9 @@
         </div>
         <p class="fine" id="acMsg">계정을 만들면 기록이 서버에 저장돼서 다른 기기에서도 이어 할 수 있어요.</p>
       </div>` : (O && O.enabled && O.err ? `<p class="fine">온라인 계정을 쓸 수 없어요(${U.esc(O.err)}). 이 기기에만 저장돼요.</p>` : '')}
+      <button class="btn primary big" id="startBtn">${online ? '회원가입하고 시작' : `시작하기 (시드머니 ${U.fmt(CL.SEED_MONEY)}코인)`}</button>
+      <p class="fine">게임 안의 코인은 가상 화폐예요. 현금으로 충전하거나 바꿀 수 없어요.</p>
+      </div>
       <div class="avatar-pick">
         <div class="avatar-preview" id="avPrev"></div>
         <div class="avatar-fields">
@@ -86,8 +89,6 @@
           ${opt('avColor', '착장 색', F.OUTFIT_COLORS, av.colorIdx)}
         </div>
       </div>
-      <button class="btn primary big" id="startBtn">${online ? '회원가입하고 시작' : `시작하기 (시드머니 ${U.fmt(CL.SEED_MONEY)}코인)`}</button>
-      <p class="fine">게임 안의 코인은 가상 화폐예요. 현금으로 충전하거나 바꿀 수 없어요.</p>
     </section>`;
     const styleSel = $('#avStyle');
     const refreshStyles = () => {
@@ -97,7 +98,8 @@
       styleSel.disabled = bald;
     };
     const read = () => ({ race: $('#avRace').value, glasses: $('#avGlasses').value, gender: $('#avGender').value, hair: $('#avHair').value, style: +styleSel.value || 0, face: 0, outfitType: +$('#avOutfit').value, colorIdx: +$('#avColor').value, accentIdx: 1, earring: $('#avGender').value === '여성' });
-    const draw = () => { $('#avPrev').innerHTML = F.renderFace(F.makeCharacter(read()), 'confident'); };
+    // 3D가 켜져 있으면 게임 속 실사 얼굴로 미리 보여 준다(찍히기 전에는 그림 얼굴)
+    const draw = () => { const ch = F.makeCharacter(Object.assign({ no: 'ME' }, read())); $('#avPrev').innerHTML = faceHTML(ch, 'confident'); };
     ['#avGender', '#avHair'].forEach(s => $(s).addEventListener('change', () => { refreshStyles(); draw(); }));
     ['#avRace', '#avGlasses', '#avOutfit', '#avColor', '#avStyle'].forEach(s => $(s).addEventListener('change', draw));
     refreshStyles(); draw();
@@ -286,6 +288,7 @@
       if (stage()) stage().setup(info.key, CL.ROOMS[roomIdx].tier);
       app().innerHTML = `<section class="setup">
         <header class="bar"><button class="btn" id="back">로비</button><h2>${info.name}</h2><span class="coins">${U.fmt(coins)}</span></header>
+        <div class="setup-main">
         <h3>테이블 고르기</h3>
         <p class="fine">높은 테이블일수록 강한 AI가 앉아요. 등급은 AI의 추론 수준이에요.</p>
         <div class="rooms">${CL.ROOMS.map((r, i) => {
@@ -296,12 +299,15 @@
           const bonus = r.bonus && info.entry ? ` · 승리 보너스 +${Math.round(r.bonus * 100)}%` : '';
           return `<button class="room${i === roomIdx ? ' on' : ''}${coins < need ? ' locked' : ''}" data-i="${i}"><b>${r.name}</b><span>${price}</span><span class="fine">${tiers}${bonus}</span></button>`;
         }).join('')}</div>
+        </div><div class="setup-side">
+        ${info.key === 'blackjack' ? '<h3>블랙잭</h3><p class="fine">딜러와 1대1이에요. 입장하면 칩을 사서 앉아요.</p>' : ''}
         ${info.key === 'holdem' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5, 6].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>` : ''}
         ${info.key === 'hula' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>
         <h3>선택 규칙</h3><div class="chips" id="fs"><button class="chip" aria-pressed="${!fourSeven}" data-f="0">기본</button><button class="chip" aria-pressed="${fourSeven}" data-f="1">포세븐 (7 네 장이면 즉시 승리)</button></div>` : ''}
         ${info.key === 'onecard' ? `<h3>인원</h3><div class="chips" id="pl">${[2, 3, 4, 5].map(n => `<button class="chip" aria-pressed="${n === players}" data-n="${n}">${n}명</button>`).join('')}</div>
         <h3>모드</h3><div class="chips" id="jk"><button class="chip" aria-pressed="${jokers}" data-j="1">조커 있음</button><button class="chip" aria-pressed="${!jokers}" data-j="0">조커 없음</button></div>` : ''}
         <div class="setup-actions"><button class="btn" id="howBtn">설명서</button><button class="btn primary big" id="go">입장하기</button></div>
+        </div>
       </section>`;
       $('#back').onclick = lobby;
       $('#howBtn').onclick = () => manual(info.key, () => setup(info));
@@ -441,6 +447,8 @@
       <label class="switch"><input type="checkbox" id="sBgm" ${s.bgm ? 'checked' : ''}> 배경음악</label>
       <label class="switch"><input type="checkbox" id="sVibe" ${s.vibe ? 'checked' : ''}> 진동</label>
       <label class="field"><span>진행 속도</span><select id="sSpeed"><option value="1.5">느리게</option><option value="1">보통</option><option value="0.6">빠르게</option></select></label>
+      <label class="field"><span>그래픽 품질</span><select id="sGfx"><option value="auto">자동(느리면 낮춤)</option><option value="high">높음</option><option value="low">낮음(배터리 절약)</option></select></label>
+      <label class="field"><span>움직임</span><select id="sMotion"><option value="full">기본</option><option value="reduced">줄이기(멀미·배터리)</option></select></label>
       ${acctHTML()}
       <h3>세이브 코드</h3>
       <p class="fine">진행 상황은 이 브라우저에만 저장돼요. 다른 기기에서 이어 하려면 코드를 복사해 두었다가 붙여 넣으세요.</p>
@@ -458,6 +466,9 @@
     $('#sBgm').onchange = e => { s.bgm = e.target.checked; CL.save(); CL.sound.bgm(s.bgm); };
     $('#sVibe').onchange = e => { s.vibe = e.target.checked; CL.save(); };
     $('#sSpeed').onchange = e => { s.speed = +e.target.value; CL.save(); };
+    $('#sGfx').value = pref('cl.gfx', 'auto'); $('#sMotion').value = pref('cl.motion', 'full');
+    $('#sGfx').onchange = e => { setPref('cl.gfx', e.target.value); if (stage() && stage().setGfx) stage().setGfx(e.target.value); };
+    $('#sMotion').onchange = e => { setPref('cl.motion', e.target.value); CL.motion.apply(); };
     $('#copyCode').onclick = async () => {
       const code = CL.exportCode();
       try { await navigator.clipboard.writeText(code); toast('세이브 코드를 복사했어요'); }
@@ -543,8 +554,37 @@
     el.querySelector('#rotSkip').onclick = () => { sessionStorage.setItem('cl.portrait', '1'); document.body.classList.add('allow-portrait'); };
   }
 
+  // ---------- 모션 토큰(CSS 변수와 같은 값) · 화면 전환 · 움직임/그래픽 설정 ----------
+  const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+  const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } };
+  CL.motion = {
+    reduced: () => pref('cl.motion', 'full') === 'reduced' || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
+    // ms 단위: fast / base / emph (테마마다 다르다)
+    ms(name) { if (this.reduced()) return 1; const v = getComputedStyle(document.documentElement).getPropertyValue({ fast: '--dur-fast', base: '--dur', emph: '--dur-emph' }[name] || '--dur'); return parseFloat(v) || 220; },
+    apply() { document.documentElement.classList.toggle('reduced', this.reduced()); },
+  };
+  // 숫자를 부드럽게 세어 올린다(코인 등)
+  CL.countUp = (el, from, to, ms) => {
+    if (!el) return; ms = ms == null ? CL.motion.ms('emph') * 1.6 : ms;
+    if (ms < 5 || from === to) { el.textContent = U.fmt(to); return; }
+    const t0 = performance.now(), step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = U.fmt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  // 화면이 바뀔 때만(같은 화면을 다시 그릴 때는 말고) 들어오는 움직임을 준다
+  function watchScreens() {
+    let last = '';
+    new MutationObserver(() => {
+      const sec = app().firstElementChild; if (!sec || sec.tagName !== 'SECTION') return;
+      const kind = sec.className.split(' ')[0];
+      if (kind === last) return;
+      last = kind; sec.classList.add('enter');
+      sec.querySelectorAll('.game-card, .room, .lobby-nav .btn').forEach((el, i) => el.style.setProperty('--i', i));
+    }).observe(app(), { childList: true });
+  }
+
   async function boot() {
     rotateGuide();
+    CL.motion.apply(); watchScreens();
     if (CL.theme) CL.theme.pick(); // 아트 테마 3종 중 무작위
     CL.load();
     // 온라인 계정: 로그인돼 있으면 서버 기록을 먼저 불러온다(설정이 없으면 바로 넘어간다)

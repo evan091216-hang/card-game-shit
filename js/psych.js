@@ -8,6 +8,18 @@
   const EMOJI = [['poker', '😐'], ['confident', '😏'], ['nervous', '😰']];
   const EMOJI_VAL = { poker: 0, confident: 0.8, excited: 1, sad: -0.8, surprised: 0.3, nervous: -0.7, annoyed: -0.5 };
   const MICRO_VAL = { goodHand: 1, badHand: -1, hiddenShock: 0.6, holdAnger: -0.6, glance: 0.3 };
+  // 미세 표정이 화면에 보이는 최소 세기(내 관찰력 0일 때). 표시만 바꾸고 AI가 읽는 값(tellLog)은 그대로다
+  const VIS0 = 0.55;
+  // 표정 연기 버튼 쿨다운(ms): tests/psych_sim.js 결과. 4초부터 연타로 AI 읽기가 포화되지 않고, 5초면 결정 한 번에 두 번까지만
+  const EMOJI_COOL = 5000;
+  // AI가 레이즈할 때 짓는 겉 표정 [자신만만, 무표정, 초조] 확률. 강한 패 / 약한 패(블러프). 등급이 높을수록 섞는다(psych_sim.js)
+  const COVER = {
+    strong: [[0.62, 0.23, 0.15], [0.45, 0.35, 0.20], [0.34, 0.36, 0.30], [0.33, 0.34, 0.33]],
+    weak: [[0.22, 0.20, 0.58], [0.34, 0.31, 0.35], [0.36, 0.34, 0.30], [0.34, 0.33, 0.33]],
+  };
+  const COVER_KEY = ['confident', 'poker', 'nervous'];
+  // 숨은 속마음(화면에 표시하지 않음): 패 수준 → 감정. 표정 관리에 실패하면 이게 드러난다
+  const BASE = { confident: '자신감', nervous: '불안', poker: '담담함' };
   const OPPOSITE = { goodHand: 'badHand', badHand: 'goodHand', hiddenShock: 'holdAnger', holdAnger: 'hiddenShock', glance: 'badHand' };
 
   const LINES = {
@@ -93,7 +105,7 @@
       if (t >= 1) a.micro = null;
       else {
         let k = a.micro.strength;
-        if (a.kind !== 'human' && viewer) k *= 0.35 + 0.65 * eff(viewer, 'observe') / 100;
+        if (a.kind !== 'human' && viewer) k *= VIS0 + (1 - VIS0) * eff(viewer, 'observe') / 100;
         if (k > 0.12) p = F.addDelta(p, F.MICRO[a.micro.key].d, envelope(t) * k);
       }
     }
@@ -139,7 +151,7 @@
     if (a.micro) {
       const t = (now - a.micro.t0) / a.micro.dur;
       let k = a.micro.strength;
-      if (a.kind !== 'human' && viewer) k *= 0.35 + 0.65 * eff(viewer, 'observe') / 100;
+      if (a.kind !== 'human' && viewer) k *= VIS0 + (1 - VIS0) * eff(viewer, 'observe') / 100;
       if (k > 0.12 && t < 1) { micro = S.MICRO_CELL[a.micro.key]; microOp = Math.min(1, envelope(t) * k * 1.1); }
     }
     const bt = (now - a.blinkT0) / 150;
@@ -189,21 +201,42 @@
     return { shown, honest };
   }
 
-  // 사용자가 이모지를 고르면: 포커페이스 능력치만큼의 확률로 그 표정이 되고, 실패하면 진짜 속마음이 드러난다
+  // AI가 베팅할 때의 겉 표정(연기). 사람에게 보이는 표현일 뿐 tellLog에는 남기지 않아 AI끼리의 읽기·밸런스는 그대로다
+  function cover(a, strong) {
+    if (a.kind === 'human') return null;
+    const w = COVER[strong ? 'strong' : 'weak'][U.clamp(a.tier, 0, 3)];
+    let r = U.rand(), k = 0;
+    while (k < 2 && r >= w[k]) { r -= w[k]; k++; }
+    const key = COVER_KEY[k];
+    if (key === 'poker') { a.target = Object.assign({}, POKER); a.moodKey = null; a.revertAt = 0; ensureLoop(); if (hook('onMood')) CL.stage.onMood(a, null); }
+    else setMood(a, key, 1500 + U.rand() * 700);
+    return key;
+  }
+  // 숨은 속마음: 패 수준(trueVal)에서 정해진다. 화면에는 표시하지 않는다
+  function baseOf(trueVal) { return trueVal > 0.2 ? 'confident' : trueVal < -0.2 ? 'nervous' : 'poker'; }
+  // 표정 연기 쿨다운: 남은 ms (0이면 누를 수 있음)
+  function emojiWait(h) { return Math.max(0, (h._emoT || 0) + EMOJI_COOL - performance.now()); }
+
+  // 사용자가 이모지를 고르면: 포커페이스 능력치만큼의 확률로 그 표정이 되고, 실패하면 숨은 속마음이 드러난다
+  // 돌려주는 값: {ok, base(속마음 키), name(속마음 이름)} / 쿨다운 중이면 null
   function emoji(h, key, trueVal) {
+    if (emojiWait(h) > 0) return null;
+    h._emoT = performance.now();
+    const base = baseOf(trueVal), res = { ok: true, base, name: BASE[base], wait: EMOJI_COOL };
     const pShow = 0.3 + 0.7 * eff(h, 'poker') / 100;
     const ev = EMOJI_VAL[key] || 0;
     if (U.rand() < pShow) {
       setMood(h, key, 3200);
       const honest = ev === 0 ? Math.abs(trueVal) < 0.4 : Math.sign(ev) === Math.sign(trueVal);
       tellLog.push({ t: performance.now(), uid: h.uid, val: ev, honest, strength: 0.8, emoji: true });
-      return true;
+      return res;
     }
     const k = trueVal > 0.2 ? 'goodHand' : trueVal < -0.2 ? 'badHand' : 'glance';
     playMicro(h, k, 0.95, 520);
-    setMood(h, trueVal > 0.2 ? 'confident' : trueVal < -0.2 ? 'nervous' : 'poker', 1600);
+    setMood(h, base, 1600);
     tellLog.push({ t: performance.now(), uid: h.uid, val: Math.sign(trueVal) || 0, honest: true, strength: 0.95 });
-    return false;
+    res.ok = false;
+    return res;
   }
 
   // 사람의 표정 연기를 AI가 기억한다: 패가 공개될 때(판 끝, 쇼다운) 연기가 진짜였는지 맞춰 보고 믿음을 고친다.
@@ -284,5 +317,5 @@
   function reset(humanViewer) { tellLog = []; viewer = humanViewer || null; }
   function setViewer(h) { viewer = h; }
 
-  CL.Psych = { frameParams, learn, trust, EMOJI, EMOJI_VAL, makeActor, seatEl, addView, removeView, setMood, playMicro, feel, emoji, readTells, say, line, react, drain, eff, stamFactor, reset, setViewer, updateStamina, think };
+  CL.Psych = { frameParams, learn, trust, EMOJI, EMOJI_VAL, makeActor, seatEl, addView, removeView, setMood, playMicro, feel, emoji, emojiWait, cover, baseOf, EMOJI_COOL, readTells, say, line, react, drain, eff, stamFactor, reset, setViewer, updateStamina, think };
 })();

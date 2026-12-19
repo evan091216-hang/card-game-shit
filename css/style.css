@@ -518,3 +518,133 @@ html[data-theme=noir] {
   --brass-face: linear-gradient(180deg, #d9a47e, #b07350 46%, #8e5a3c 54%, #c48a62);
   --serif: "Playfair Display", "Nanum Myeongjo", Georgia, serif;
 }
+
+/* =====================================================================
+   4단계: 모션 토큰 · 화면 전환 · 가로 화면 배치(로비·테이블 고르기·타이틀·슬롯)
+   토큰은 CSS와 JS(CL.motion)가 같이 쓴다. 테마마다 리듬이 다르다:
+   몬테카를로 묵직(out-cubic) / 라스베이거스 경쾌(짧고 back-out) / 느와르 느리고 긴장
+   ===================================================================== */
+:root {
+  --dur-fast: 120ms; --dur: 220ms; --dur-emph: 420ms;
+  --ease-out: cubic-bezier(.33, 1, .68, 1); --ease-io: cubic-bezier(.37, 0, .63, 1); --ease-back: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-pop: var(--ease-out);
+}
+html[data-theme=vegas] { --dur-fast: 100ms; --dur: 180ms; --dur-emph: 320ms; --ease-pop: var(--ease-back); }
+html[data-theme=noir] { --dur-fast: 140ms; --dur: 280ms; --dur-emph: 620ms; --ease-pop: var(--ease-io); }
+/* 설정 '움직임 줄이기' 또는 기기 설정 */
+html.reduced { --dur-fast: 1ms; --dur: 1ms; --dur-emph: 1ms; }
+html.reduced *, html.reduced *::before, html.reduced *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+
+/* 누르는 느낌: 살짝 눌리고(빠르게) 놓으면 돌아온다 */
+.btn, .chip, .emo, .room, .game-card { transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+.btn:active:not(:disabled), .chip:active, .emo:active, .room:active, .game-card:active { transform: scale(.97); }
+@media (hover: hover) {
+  .game-card:hover, .room:hover:not(.locked) { transform: translateY(-2px); filter: brightness(1.08); }
+  .btn:hover:not(:disabled) { filter: brightness(1.1); }
+}
+.stam i { transition: width var(--dur-emph) var(--ease-out); }
+
+/* 화면 전환: 새 화면이 아래에서 살짝 올라오며 나타난다. 카드·버튼은 차례로 */
+@keyframes scr-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+#app > section.enter { animation: scr-in var(--dur-emph) var(--ease-out) both; }
+#app > section.enter .game-card, #app > section.enter .room, #app > section.enter .lobby-nav .btn { animation: rise var(--dur-emph) var(--ease-pop) both; animation-delay: calc(var(--i, 0) * 45ms + 80ms); }
+
+/* 모달: 뒤가 어두워지고 창은 살짝 커지며 뜬다 */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+.modal-back { animation: fade-in var(--dur) var(--ease-out) both; }
+.modal-back .modal { animation: pop-in var(--dur-emph) var(--ease-pop) both; }
+#toast { transition: transform var(--dur) var(--ease-pop), opacity var(--dur) var(--ease-out); }
+
+/* 3D 위 글씨가 조명과 섞이지 않게: 고르는 카드는 더 짙은 유리 */
+body.three .room { background: linear-gradient(180deg, rgba(201,162,60,.07), rgba(10,8,9,.88) 40%, rgba(10,8,9,.9)) padding-box, var(--brass-edge) border-box !important; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+body.three .room b { color: var(--brass-hi); }
+.room.locked { opacity: .55; }
+
+/* ---------- 슬롯머신: 3줄 릴(실제로 굴러가다 감속·튕김), 황동 몸체, 테두리 전구 ---------- */
+.slot-screen { --sh: 70px; }
+.slot-screen .machine { width: min(380px, 100%); padding: 22px 18px; border: 0;
+  background: var(--grain), radial-gradient(120% 80% at 50% 0%, rgba(255,220,160,.12), rgba(0,0,0,0) 60%), linear-gradient(180deg, #3b1a14, #170a08) padding-box, var(--brass-edge) border-box;
+  border: 3px solid transparent; box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,236,200,.12); }
+.slot-screen .machine::before { content: ""; position: absolute; inset: 6px; border-radius: 18px; pointer-events: none;
+  background: radial-gradient(circle, #ffe7a8 0 2.2px, rgba(0,0,0,0) 3px) 0 0 / 16px 16px; opacity: .5;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; padding: 6px; animation: bulbs 1.6s steps(2) infinite; }
+@keyframes bulbs { 50% { opacity: .22; } }
+.slot-screen .reel { aspect-ratio: auto; height: calc(var(--sh) * 3); overflow: hidden; position: relative; display: block; background: linear-gradient(180deg, #e9e1cf, #fffdf7 30%, #fffdf7 70%, #e9e1cf); }
+.slot-screen .reel::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 70%, rgba(0,0,0,.42)); }
+.slot-screen .strip { will-change: transform; }
+.slot-screen .cell { height: var(--sh); display: grid; place-items: center; }
+.slot-screen .cell .sym { width: calc(var(--sh) * .86); height: calc(var(--sh) * .86); }
+.slot-screen .reel.spinning { filter: none; }
+.slot-screen .payline { top: 50%; height: 3px; transform: translateY(-50%); background: linear-gradient(90deg, rgba(229,83,61,0), rgba(229,83,61,.75) 10%, rgba(229,83,61,.75) 90%, rgba(229,83,61,0)); }
+@keyframes win-glow { 0%, 100% { box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 0 rgba(255,214,120,0); } 50% { box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 34px rgba(255,214,120,.65); } }
+@keyframes sym-pop { 0% { transform: scale(1); } 40% { transform: scale(1.16); } 100% { transform: scale(1); } }
+.slot-screen .machine.win { animation: win-glow .9s var(--ease-io) 3; }
+.slot-screen .machine.win .payline { background: linear-gradient(90deg, rgba(255,214,120,0), #ffd678 10%, #ffd678 90%, rgba(255,214,120,0)); box-shadow: 0 0 12px #ffd678; }
+.slot-screen .cell.hit .sym { animation: sym-pop var(--dur-emph) var(--ease-back) 2; }
+.slot-screen .slot-msg { font-family: var(--serif); font-size: 18px; text-align: center; min-height: 28px; color: var(--brass-hi); }
+
+/* ---------- 가로 화면: 로비 · 테이블 고르기 · 타이틀 · 슬롯 · 페이지 ---------- */
+@media (min-width: 640px) and (min-aspect-ratio: 5/4) {
+  #app:has(> .lobby), #app:has(> .setup), #app:has(> .title-screen), #app:has(> .slot-screen) { max-width: none; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left)); }
+  /* 로비: 왼쪽 위 내 정보, 오른쪽 위 메뉴, 가운데는 3D 라운지, 아래 줄에 게임 다섯 개 */
+  .lobby { display: grid; min-height: calc(100dvh - 24px); gap: 10px;
+    grid-template-columns: minmax(250px, 320px) minmax(0, 1fr) minmax(150px, 190px);
+    grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "me . nav" "notice . nav" ". . nav" "games games games"; }
+  .lobby .lobby-top { grid-area: me; margin: 0 !important; }
+  .lobby #lobbyNotice { grid-area: notice; }
+  .lobby #lobbyNotice .btn.wide { margin-top: 0; }
+  .lobby .lobby-nav { grid-area: nav; grid-template-columns: 1fr; align-content: start; margin: 0; }
+  .lobby .game-list { grid-area: games; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 !important; }
+  .lobby .game-card { min-height: 96px; }
+  .lobby .game-card.slot { grid-column: auto; min-height: 96px; }
+  /* 테이블 고르기: 왼쪽 아래 방 카드 2×2, 오른쪽 패널에 인원·규칙·입장 */
+  .setup { display: grid; min-height: calc(100dvh - 24px); grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0 18px; }
+  .setup > .bar { grid-column: 1 / -1; }
+  .setup .setup-main { align-self: end; }
+  .setup .setup-main .rooms { margin-top: 0 !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .setup .setup-side { align-self: end; padding: 12px 14px; border-radius: var(--r-lg); background: var(--leather) padding-box, var(--brass-edge) border-box; border: 1px solid transparent; box-shadow: var(--shadow-1); }
+  .setup .setup-side h3:first-child { margin-top: 0; }
+  /* 타이틀: 왼쪽 제목·계정·시작, 오른쪽 아바타 */
+  .title-screen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0 24px; align-items: center; min-height: calc(100dvh - 24px); }
+  .title-screen .title-left { align-self: center; padding: 14px 16px; border-radius: var(--r-lg); background: linear-gradient(180deg, rgba(10,8,9,.78), rgba(10,8,9,.62)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .title-screen .avatar-pick { margin: 0; }
+  /* 슬롯: 왼쪽 기계, 오른쪽 조작 */
+  .slot-screen { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(260px, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 0 20px; min-height: calc(100dvh - 24px); }
+  .slot-screen > .bar, .slot-screen > #evBox { grid-column: 1 / -1; }
+  .slot-screen .slot-main { align-self: center; }
+  .slot-screen .slot-side { align-self: center; }
+}
+@media (min-width: 640px) and (min-aspect-ratio: 5/4) and (max-height: 560px) {
+  .lobby .lobby-top { padding: 8px 10px; }
+  .lobby .me-face { width: 54px; height: 54px; }
+  .lobby .game-card { min-height: 74px; padding: 10px; }
+  .lobby .game-card .g-name { font-size: 16px; }
+  .lobby .game-card .g-desc { font-size: 11.5px; line-height: 1.3; }
+  .lobby .game-card.slot { min-height: 74px; }
+  .lobby .lobby-nav { gap: 5px; }
+  .setup .bar { padding: 4px 0; }
+  .setup h3 { margin: 8px 0 4px; font-size: 13px; }
+  .setup .fine { font-size: 11.5px; }
+  .setup .room { padding: 8px 10px; font-size: 12px; }
+  .setup .setup-side { padding: 8px 10px; }
+  .setup .setup-actions .btn.big { min-height: 46px; }
+  .title-screen h1 { font-size: 28px; margin-top: 4px; }
+  .title-screen .avatar-pick .field { margin: 2px 0; }
+  .title-screen .avatar-pick .field select, .title-screen .avatar-pick .field input { min-height: 40px; }
+  .slot-screen { --sh: 56px; }
+  .slot-screen .machine { padding: 14px 12px; margin: 6px auto; }
+}
+/* 게임 테이블용 .center(높이 170px 상자)가 슬롯·페이지의 가운데 정렬 글에 걸리지 않게 */
+.slot-screen p.center, .slot-screen .chips.center, .page p.center { display: block; min-height: 0; flex: none; padding: 0; }
+.slot-screen .chips.center { display: flex; justify-content: center; }
+
+/* 표정 연기 쿨다운: 버튼을 잠그고 아래 막대가 줄어든다 */
+.emojis { position: relative; }
+.emojis.cool .emo:not(.on) { opacity: .45; filter: saturate(.4); }
+.emojis.cool .emo { cursor: default; }
+.emojis.cool .emo.on { opacity: 1; filter: none; }
+.emojis.cool::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -5px; height: 3px; border-radius: 2px; background: var(--gold, #d9b45f); transform-origin: left; animation: emo-cool var(--cool, 5000ms) linear forwards; pointer-events: none; }
+@keyframes emo-cool { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+html.reduced .emojis.cool::after { animation-duration: var(--cool, 5000ms) !important; }
