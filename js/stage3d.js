@@ -957,11 +957,21 @@ function makeChar(actorOrChar, opts) {
   if (REAL_ON) {
     const name = Real.modelFor(ch), src = Real.ready(name);
     if (src) c = new Real.RealCharacter(src, ch, opts, REAL_K);
-    else if (!realFail.has(name)) Real.load(name).then(upgradeChars, e => { realFail.add(name); console.warn('실사 캐릭터를 못 불러와 기본 캐릭터로 둡니다:', name, e && e.message); });
+    else if (!realFail.has(name)) Real.load(name).then(upgradeChars, e => { realFail.add(name); showWaiting(name); console.warn('실사 캐릭터를 못 불러와 기본 캐릭터로 둡니다:', name, e && e.message); });
   }
-  if (!c) c = new Character(ch, opts);
+  if (!c) {
+    c = new Character(ch, opts);
+    // 실사 모델을 받는 중이면 예전(절차)캐릭터를 보이지 않게 두었다가, 다 받으면 실사로 바로 바꾼다
+    if (REAL_ON && !realFail.has(Real.modelFor(ch))) { c.waitReal = Real.modelFor(ch); c.root.children.forEach(x => { x.visible = false; }); }
+  }
   c.actor = actorOrChar.char ? actorOrChar : null;
   return c;
+}
+// 실사 모델을 끝내 못 받으면 숨겨 둔 절차 캐릭터를 보인다
+function showWaiting(name) {
+  const all = [...ST.chars.values(), ST.dealer, ST.mine, ...ST.lobbyNPC];
+  all.forEach(c => { if (c && c.waitReal === name) { c.waitReal = null; c.root.children.forEach(x => { x.visible = true; }); } });
+  renderer.shadowMap.needsUpdate = true;
 }
 // 받아 둔 모델이 생기면, 아직 절차 캐릭터인 자리를 실사로 바꾼다(위치·바라보기·부채·자세 유지)
 function upgradeChars() {
@@ -1514,7 +1524,7 @@ const stage = {
   },
   _dbg() {
     const out = { cam: camera.position.toArray().map(v => +v.toFixed(2)), fov: camera.fov, view: camera.view && { y: camera.view.offsetY }, heads: [] };
-    ST.chars.forEach(c => { c.worldHead(_v); const w = _v.clone(); _v.project(camera); out.heads.push({ w: w.toArray().map(v => +v.toFixed(2)), ndc: [+_v.x.toFixed(2), +_v.y.toFixed(2)] }); });
+    ST.chars.forEach(c => { c.worldHead(_v); const w = _v.clone(); _v.project(camera); out.heads.push({ real: !!c.real, w: w.toArray().map(v => +v.toFixed(2)), ndc: [+_v.x.toFixed(2), +_v.y.toFixed(2)] }); });
     return out;
   },
   // 개발용: 상대 캐릭터와 손 자리(동작 클립 확인)
@@ -1796,7 +1806,7 @@ function init() {
   window.addEventListener('resize', resize);
   resize();
   // 셰이더 미리 컴파일: 대표 캐릭터·카드·칩을 한 번 보이게 하고 compile
-  const warm = makeChar(CL.byId(1)); placeChar(warm, 0, -1.3); scene.add(warm.root);
+  const warm = makeChar(CL.byId(1)); warm.root.children.forEach(x => { x.visible = true; }); placeChar(warm, 0, -1.3); scene.add(warm.root);
   T.cards[0].visible = true; T.chipList.push({ col: '#c0302c', pos: new V3(0, 0.8, 0), rot: 0 }); syncChips();
   renderer.compile(scene, camera);
   composer.render(0.016);
@@ -1804,6 +1814,7 @@ function init() {
   if (CL.theme) applyTheme(CL.theme.cur);
   if (quality === 'low') setQuality('low'); // 설정에서 낮음을 골랐으면 그림자 해상도도 낮춘다
   stage.active = true;
+  if (REAL_ON) Real.prefetchAll();
   running = true;
   document.body.classList.add('three');
   requestAnimationFrame(frame);

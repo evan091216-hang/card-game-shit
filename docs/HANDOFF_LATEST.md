@@ -95,6 +95,12 @@ CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome python3 tests/e2e.py
   - 미세 표정 최소 보이는 세기 0.35 → 0.55(VIS0, 표시만).
   - 관찰 대상 바꾸기: 이름표 누르기 또는 3D에서 사람 누르기(CL.stage.pick: 머리~가슴 화면 투영). 딜러도 관찰 가능. 블랙잭은 시작부터 딜러 얼굴을 관찰 창에.
 
+## 5.6 로딩 최적화
+- 캐릭터 GLB를 meshopt로 압축(gltfpack -cc -vpf -vtf -vnf -kn -km -ke): 16개 39MB → 18MB, 한 명 2.5MB → 1.1MB. 위치·UV·노멀은 실수 그대로(눈 셰이더 기준점, 표정 29개 유지).
+  - realchar.js가 MeshoptDecoder를 붙여 읽는다. Blender에서 다시 내보내면 같은 명령으로 다시 압축할 것(npx gltfpack).
+- 실사를 받는 동안 예전 절차 캐릭터를 숨긴다(c.waitReal). 끝내 못 받으면 showWaiting으로 절차 캐릭터를 보인다. ?proc는 예전처럼 절차만.
+- 첫 화면 뒤 쉬는 동안 남은 모델을 하나씩 미리 받는다(Real.prefetchAll, 데이터 절약·2G면 안 함).
+
 ## 6. 남은 자잘한 것
 - (해결) 이름표 겹침 → 옆으로 밀고 엇갈리게. 블랙잭 딜러 손 → 테이블 가장자리에 손바닥을 얹음(IK + 아래팔 비틀기).
 - f_zola 땋은 머리: 눈 근처 문제는 재현 안 됨. 두피가 성기게 비치는 건 머리 그림 자체(불투명 컷·밑머리 시도는 더 나빠서 원래대로).

@@ -4,6 +4,7 @@
 // 그래서 무대 코드는 어떤 캐릭터인지 몰라도 된다. 파일을 못 받으면 절차 캐릭터가 그대로 남는다.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const V3 = THREE.Vector3, Q = THREE.Quaternion;
@@ -158,11 +159,23 @@ let base = 'assets/chars/';
 export function setBase(url) { base = url; }
 export function load(name) {
   if (!cache.has(name)) {
-    cache.set(name, new GLTFLoader().loadAsync(base + name + '.glb').then(g => { prepare(g.scene); scenes.set(name, g.scene); return g.scene; }));
+    cache.set(name, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + name + '.glb').then(g => { prepare(g.scene); scenes.set(name, g.scene); return g.scene; }));
   }
   return cache.get(name);
 }
 export function ready(name) { return scenes.get(name) || null; }
+// 쉬는 동안 아직 안 받은 모델을 하나씩 미리 받는다(데이터 절약 모드면 안 함). 받은 파일은 브라우저 캐시에도 남는다
+export function prefetchAll() {
+  const c = navigator.connection;
+  if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
+  const names = [...new Set(Object.values(MODELS).flatMap(g => Object.values(g).flat()))];
+  const next = () => {
+    const n = names.find(x => !cache.has(x)); if (!n) return;
+    const go = () => load(n).then(() => setTimeout(next, 300), () => setTimeout(next, 300));
+    (window.requestIdleCallback || (f => setTimeout(f, 200)))(go, { timeout: 2000 });
+  };
+  setTimeout(next, 1500);
+}
 // 모공 결: 작은 높이 잡음을 노멀로 바꿔 몸 UV 위에 촘촘히 반복한다 (한 번 만들어 모두 공유)
 let poreT = null;
 function poreTex() {
