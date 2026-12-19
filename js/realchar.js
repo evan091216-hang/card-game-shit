@@ -13,6 +13,29 @@ const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 const AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const _q1 = new Q(), _q2 = new Q(), _q3 = new Q(), _v = new V3(), _v2 = new V3();
 
+// ---------- 모션 2 (2단계): 부드러운 노이즈 + 이징 + 스프링. 사인 반복과 선형 보간을 쓰지 않는다 ----------
+// ?motion=one(기본: 상대 1명만) | all | off
+export const MOTION = (() => { try { return new URLSearchParams(location.search).get('motion') || 'one'; } catch (e) { return 'one'; } })();
+// 무대가 매 프레임 채워 주는 공용 위치: 플레이어(카메라)·테이블 가운데
+export const shared = { player: new V3(0, 1.1, 2.2), center: new V3(0, 0.78, 0) };
+const h1 = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// 값 노이즈(-1..1): 정수 격자 사이를 smoothstep으로 잇는다
+function vnoise(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (h1(i) * (1 - u) + h1(i + 1) * u) * 2 - 1; }
+const fbm = x => vnoise(x) * 0.65 + vnoise(x * 2.13 + 17.3) * 0.35;
+const rr = (a, b) => a + Math.random() * (b - a);
+const easeOut = x => 1 - (1 - x) * (1 - x), easeIn = x => x * x;
+const smooth = x => x * x * (3 - 2 * x);
+// 덜 감쇠된 스프링(겹침·살짝 넘침): 반환은 새 [값, 속도]를 st에 쓴다
+function spring(st, key, target, w, z, dt) {
+  const v = st[key + 'v'] || 0, x = st[key] || 0;
+  const nv = v + (w * w * (target - x) - 2 * z * w * v) * dt;
+  st[key + 'v'] = nv; st[key] = x + nv * dt;
+  return st[key];
+}
+// 표정 부위별 시차: 눈썹 → 눈 → 입 (초)
+const FACE_KEYS = ['bLi', 'bLo', 'bRi', 'bRo', 'vein', 'open', 'low', 'mw', 'curve', 'cL', 'cR', 'mOpen', 'round', 'wobble', 'sweat', 'tear'];
+const DELAY = { open: 0.12, low: 0.12, mw: 0.26, curve: 0.26, cL: 0.26, cR: 0.26, mOpen: 0.24, round: 0.24, wobble: 0.2 };
+
 // ---------- 모델 고르기: 성별·인종(+나이 느낌)으로 8명 중 하나, 머리색·옷 색은 캐릭터마다 물들인다 ----------
 const MODELS = {
   남성: { 백인: ['m_vincent', 'm_arthur', 'm_daniel'], 황인: ['m_kenji', 'm_jun', 'm_hiro'], 흑인: ['m_marcus', 'm_kwame'] },
@@ -180,10 +203,26 @@ export class RealCharacter {
       if (!o.isMesh) return;
       o.material = o.material.clone();
       // 눈: MakeHuman 갈색 눈 그림은 붉은기가 강해 조명 아래 빨갛게 빛난다. 채도를 덜어 자연스러운 색으로
-      if (/low-poly/.test(o.material.name.toLowerCase())) o.material.onBeforeCompile = sh => {
-        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
-          '#include <map_fragment>\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.5);');
-      };
+      if (/low-poly/.test(o.material.name.toLowerCase())) {
+        // 눈알 돌리기: 뼈·eyeLook 모프가 없어서, 눈알 메시를 좌우 눈 중심을 축으로 꼭짓점 셰이더에서 돌린다(스키닝 전, 바인드 공간)
+        const pos = o.geometry.attributes.position, mn = [[9, 9, 9], [9, 9, 9]], mx = [[-9, -9, -9], [-9, -9, -9]];
+        for (let i = 0; i < pos.count; i++) {
+          const sd = pos.getX(i) > 0 ? 0 : 1;
+          for (let a = 0; a < 3; a++) { const v = pos.getComponent(i, a); mn[sd][a] = Math.min(mn[sd][a], v); mx[sd][a] = Math.max(mx[sd][a], v); }
+        }
+        const piv = sd => { const r = (mx[sd][0] - mn[sd][0]) / 2; return new V3((mn[sd][0] + mx[sd][0]) / 2, (mn[sd][1] + mx[sd][1]) / 2, mx[sd][2] - r); };
+        const eyeU = this.eyeU = { value: new THREE.Vector2(0, 0) }, pL = { value: piv(0) }, pR = { value: piv(1) };
+        const rot = v => `{ float cy = cos(uEye.x), sy = sin(uEye.x), cp = cos(uEye.y), sp = sin(uEye.y);
+          vec3 d = ${v}; d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp); d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy); ${v} = d; }`;
+        o.material.onBeforeCompile = sh => {
+          sh.uniforms.uEye = eyeU; sh.uniforms.uEyeL = pL; sh.uniforms.uEyeR = pR;
+          sh.vertexShader = 'uniform vec2 uEye; uniform vec3 uEyeL; uniform vec3 uEyeR;\n' + sh.vertexShader
+            .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + rot('objectNormal'))
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 pv0 = position.x > 0.0 ? uEyeL : uEyeR; transformed -= pv0; }\n' + rot('transformed') + '\n{ vec3 pv1 = position.x > 0.0 ? uEyeL : uEyeR; transformed += pv1; }');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+            '#include <map_fragment>\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.5);');
+        };
+      }
       const n = o.material.name.toLowerCase();
       if (/hair|short|long|bob|braid|ponytail|afro/.test(n) && !/eyebrow|eyelash/.test(n)) {
         if (ch.hair === '대머리' && ch.gender !== '여성') o.visible = false; // 실사 여성 민머리는 어색해서 머리는 남긴다
@@ -272,6 +311,17 @@ export class RealCharacter {
     for (const k of K.JOINTS) { this.J[k] = K.POSES.idle[k] || 0; this.T[k] = this.J[k]; }
     this.action = null; this.base = 'idle'; this.lookAt = new V3(0, 0.9, 0);
     this.talkUntil = 0; this.shake = 0; this.lookYaw = 0; this.lookPitch = 0;
+    // 모션 2 상태: 사람마다 다른 숨 주기·좌우 비대칭·버릇
+    this.m2 = MOTION === 'all';
+    this.V = {};
+    this.m = {
+      breathP: 3.4 + rnd(11) * 1.4, ph: rnd(12) * 6.28, br: 0.5,
+      asymL: 0.88 + rnd(13) * 0.24, asymR: 0.88 + rnd(14) * 0.24, smirk: (rnd(15) - 0.5) * 0.5,
+      mode: 'focus', until: 0, lastFocus: new V3(9, 9, 9), gy: 0, gp: 0, msY: 0, msP: 0, msT: 0, ey: 0, ep: 0, blinkAt: 0,
+      nextBlink: performance.now() + rr(800, 3000), bT0: -1e9, dbl: false,
+      hab: { lean: 0, twist: 0, tilt: 0, rise: 0 }, habT: performance.now() + rr(6000, 15000), seatT: 0,
+      moodLean: 0, moodChin: 0, swT: 0, swS: -1e9, shT0: -1e9, shPrev: 0, hist: [], q: {}, gazeAway: new V3(),
+    };
     this.pose(0);
     this.alignHandles();
   }
@@ -314,17 +364,39 @@ export class RealCharacter {
         if (j['foot_' + sd]) j['foot_' + sd].set(R(AX, 0.05));
       }
     }
-    const br = Math.sin(t * 1.6 + s) * 0.5 + 0.5;
-    const lean = J.lean + Math.sin(t * 0.5 + s) * 0.01 + br * 0.006;
-    j.spine_01.set(_q2.setFromAxisAngle(AX, lean * 0.45).multiply(_q3.setFromAxisAngle(AY, J.twist * 0.5)));
-    j.spine_02.set(_q2.setFromAxisAngle(AX, lean * 0.35).multiply(_q3.setFromAxisAngle(AY, J.twist * 0.3)));
-    j.spine_03.set(_q2.setFromAxisAngle(AX, lean * 0.2).multiply(_q3.setFromAxisAngle(AY, J.twist * 0.2)));
+    let br, lean, hp, hy, hr;
+    if (this.m2) {
+      // 노이즈로 흔들리고, 숨은 들숨이 빠르고 날숨이 느리다. 버릇(hab)·기분(moodLean)은 스프링 값
+      const m = this.m, hb = m.hab;
+      br = m.br;
+      lean = J.lean + fbm(t * 0.13 + s) * 0.014 - br * 0.008 + hb.lean + m.moodLean;
+      const talking = this.talkUntil > now;
+      const nod = talking ? fbm(t * 2.6 + s * 3) * 0.028 : 0;
+      const swal = now - m.swS < 480 ? Math.sin(Math.PI * (now - m.swS) / 480) * 0.03 : 0;
+      hp = this.lookPitch * 0.7 + J.hp + fbm(t * 0.31 + s * 2) * 0.016 + nod + swal - m.moodChin - lean * 0.6;
+      hy = this.lookYaw * 0.75 + J.hy + fbm(t * 0.23 + s + 40) * 0.022;
+      hr = J.hr + fbm(t * 0.19 + s + 5) * 0.018 + hb.tilt;
+      // 탁 치기: 3Hz로 줄어드는 한 번의 출렁임(예전 13Hz 떨림 대신)
+      const tau = (now - m.shT0) / 1000;
+      if (tau < 1.4) { const e = Math.exp(-tau * 3.6); hr += Math.sin(tau * 6.28 * 3) * 0.05 * e; hp += Math.sin(tau * 6.28 * 2.2 + 1) * 0.025 * e; }
+      this.model.position.y += br * 0.0025 + hb.rise;
+      this._hyAct = hy + (J.twist + hb.twist); this._hpAct = hp + lean;
+    } else {
+      br = Math.sin(t * 1.6 + s) * 0.5 + 0.5;
+      lean = J.lean + Math.sin(t * 0.5 + s) * 0.01 + br * 0.006;
+    }
+    const twist = J.twist + (this.m2 ? this.m.hab.twist : 0);
+    j.spine_01.set(_q2.setFromAxisAngle(AX, lean * 0.45).multiply(_q3.setFromAxisAngle(AY, twist * 0.5)));
+    j.spine_02.set(_q2.setFromAxisAngle(AX, lean * 0.35).multiply(_q3.setFromAxisAngle(AY, twist * 0.3)));
+    j.spine_03.set(_q2.setFromAxisAngle(AX, lean * 0.2).multiply(_q3.setFromAxisAngle(AY, twist * 0.2)));
     // 머리: 바라보기 + 자세 + 숨쉬기 흔들림 (목 40%, 머리 60%)
-    const nod = this.talkUntil > now ? Math.sin(t * 9) * 0.03 : 0;
-    const hp = this.lookPitch * 0.7 + J.hp + Math.sin(t * 0.7 + s * 2) * 0.02 + nod - lean * 0.6;
-    const hy = this.lookYaw * 0.75 + J.hy + Math.sin(t * 0.43 + s) * 0.03;
-    let hr = J.hr + Math.sin(t * 0.37 + s) * 0.015;
-    if (this.shake > 0) hr += Math.sin(now * 0.08) * 0.05 * this.shake;
+    if (!this.m2) {
+      const nod = this.talkUntil > now ? Math.sin(t * 9) * 0.03 : 0;
+      hp = this.lookPitch * 0.7 + J.hp + Math.sin(t * 0.7 + s * 2) * 0.02 + nod - lean * 0.6;
+      hy = this.lookYaw * 0.75 + J.hy + Math.sin(t * 0.43 + s) * 0.03;
+      hr = J.hr + Math.sin(t * 0.37 + s) * 0.015;
+      if (this.shake > 0) hr += Math.sin(now * 0.08) * 0.05 * this.shake;
+    }
     const HQ = k => _q2.setFromAxisAngle(AY, hy * k).multiply(_q3.setFromAxisAngle(AX, hp * k)).multiply(_q1.setFromAxisAngle(AZ, hr * k));
     j.neck_01.set(HQ(0.4).clone()); j.head.set(HQ(0.6).clone());
     // 팔: '아래로 내린 팔'에서 앞으로 들기(sx)·옆으로 벌리기(sz)·팔꿈치(e)·손목(w)
@@ -353,6 +425,7 @@ export class RealCharacter {
       }
     }
     const sp = this.speed || 9;
+    if (this.m2) { this.update2(dt, now, p, sp); return; }
     for (const k of this.K.JOINTS) this.J[k] = damp(this.J[k], this.T[k], sp, dt);
     // 바라볼 곳 → 머리 방향 (몸 기준)
     _v.copy(this.lookAt); this.root.worldToLocal(_v); _v.y -= this.sitY + (this.headY - this.hipY);
@@ -362,7 +435,114 @@ export class RealCharacter {
     this.pose(now);
     if (p) this.face(p, now);
   }
+  // ---- 모션 2 ----
+  update2(dt, now, p, sp) {
+    const m = this.m, t = now / 1000, mood = this.actor && this.actor.moodKey;
+    // 관절: 덜 감쇠된 스프링(ζ≈0.72) → 움직임 끝에 살짝 넘쳤다 돌아온다. 큰 dt는 쪼갠다
+    const w = sp * 0.85, n = dt > 0.025 ? 2 : 1, h = dt / n;
+    for (let i = 0; i < n; i++) for (const k of this.K.JOINTS) {
+      const v = (this.V[k] || 0) + (w * w * (this.T[k] - this.J[k]) - 2 * 0.72 * w * (this.V[k] || 0)) * h;
+      this.V[k] = v; this.J[k] += v * h;
+    }
+    // 숨: 주기는 사람마다, 긴장하면 빨라지고 슬프면 느려진다. 노이즈로 주기도 조금씩 흔들린다
+    const per = m.breathP * (mood === 'nervous' ? 0.68 : mood === 'excited' ? 0.8 : mood === 'sad' ? 1.18 : 1) * (1 + fbm(t * 0.07 + this.seed) * 0.12);
+    m.ph += dt * 6.2832 / per;
+    const ph = m.ph + 0.35 * Math.sin(m.ph);            // 들숨 빠르게, 날숨 느리게
+    m.br = 0.5 - 0.5 * Math.cos(ph);
+    // 기분에 따른 몸짓: 신나면 앞으로, 자신 있으면 턱을 든다
+    spring(m, 'moodLean', mood === 'excited' ? 0.07 : mood === 'confident' ? -0.02 : 0, 3.2, 0.8, dt);
+    spring(m, 'moodChin', mood === 'confident' ? 0.04 : mood === 'sad' ? -0.03 : 0, 3, 0.8, dt);
+    // 버릇: 가끔 자세 고쳐 앉기·고개 기울이기
+    if (now > m.habT) {
+      m.habT = now + rr(9000, 26000);
+      m.habGoal = { lean: rr(-0.035, 0.035), twist: rr(-0.06, 0.06), tilt: rr(-0.05, 0.05) };
+      if (Math.random() < 0.3 && !this.opts.standing) m.seatT = now;
+    }
+    const g = m.habGoal || m.hab;
+    for (const k of ['lean', 'twist', 'tilt']) spring(m.hab, k, g[k], 2.4, 0.65, dt);
+    spring(m.hab, 'rise', now - m.seatT < 320 ? 0.014 : 0, 9, 0.55, dt);
+    // 긴장: 몇 초마다 침 삼키기
+    if (mood === 'nervous' && now > m.swT) { m.swS = now; m.swT = now + rr(3500, 8000); }
+    // 탁 치기 감지
+    if (this.shake > m.shPrev + 0.4) m.shT0 = now;
+    m.shPrev = this.shake;
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 3);
+    this.gaze2(dt, now, mood);
+    this.pose(now);
+    // 눈알: (보려는 방향) − (머리가 실제로 향한 방향). 사카드는 빠르게, 머리는 천천히 → 눈이 먼저 가고 머리가 따라온다
+    const ey = clamp(m.gy + this.J.hy - this._hyAct, -0.42, 0.42), ep = clamp(m.gp + this.J.hp - this._hpAct, -0.22, 0.3);
+    m.ey = damp(m.ey, ey, 32, dt); m.ep = damp(m.ep, ep, 32, dt);
+    if (this.eyeU) this.eyeU.value.set(m.ey, m.ep);
+    if (p) this.face(p, now);
+  }
+  gaze2(dt, now, mood) {
+    const m = this.m;
+    // 무대가 바라볼 곳을 바꾸면(차례·말하는 사람) 바로 그쪽을 본다
+    if (m.lastFocus.distanceToSquared(this.lookAt) > 0.0025) { m.lastFocus.copy(this.lookAt); m.mode = 'focus'; m.until = now + rr(1200, 3000); }
+    if (now > m.until) {
+      const nerv = mood === 'nervous' || mood === 'sad', conf = mood === 'confident';
+      const W = { focus: nerv ? 0.3 : conf ? 0.4 : 0.5, cards: this.fanCount > 0 ? (nerv ? 0.25 : 0.15) : 0, center: 0.15, player: nerv ? 0.05 : conf ? 0.35 : 0.15, away: nerv ? 0.3 : 0.05 };
+      let r = Math.random() * Object.values(W).reduce((a, b) => a + b, 0);
+      for (const k in W) { r -= W[k]; if (r <= 0) { m.mode = k; break; } }
+      if (m.mode === 'away') m.gazeAway.set(rr(-1.2, 1.2), rr(0.55, 0.8), rr(-0.4, 0.6)).applyMatrix4(this.root.matrixWorld);
+      m.until = now + (nerv ? rr(400, 1500) : rr(900, 3600));
+    }
+    const tgt = m.mode === 'cards' && this.fanCount > 0 ? this.worldHand(false, _v) : m.mode === 'center' ? _v.copy(shared.center)
+      : m.mode === 'player' ? _v.copy(shared.player) : m.mode === 'away' ? _v.copy(m.gazeAway) : _v.copy(this.lookAt);
+    this.root.worldToLocal(tgt); tgt.y -= this.sitY + (this.headY - this.hipY);
+    let gy = clamp(Math.atan2(tgt.x, tgt.z), -0.9, 0.9), gp = clamp(-Math.atan2(tgt.y, Math.hypot(tgt.x, tgt.z)), -0.5, 0.6);
+    // 큰 시선 이동에는 깜빡임이 자주 따라온다
+    if (Math.abs(gy - (m.gyB || 0)) > 0.3 && Math.random() < 0.45) m.blinkAt = now;
+    m.gyB = gy;
+    // 머리는 미세 떨림 없이 천천히
+    this.lookYaw = damp(this.lookYaw, gy, 2.6, dt); this.lookPitch = damp(this.lookPitch, gp, 2.6, dt);
+    // 미세 사카드: 0.25~0.8초마다 아주 작은 점프
+    if (now > m.msT) { m.msY = rr(-0.014, 0.014); m.msP = rr(-0.009, 0.009); m.msT = now + rr(250, 800); }
+    m.gy = gy + m.msY; m.gp = gp + m.msP;
+  }
+  // 표정 수치를 부위별 시차·비대칭·깜빡임과 섞는다(규칙이 정한 표정 값 자체는 그대로)
+  face2(p, now) {
+    const m = this.m, H = m.hist, mood = this.actor && this.actor.moodKey;
+    const snap = H.length > 40 ? H.shift() : {};
+    for (const k of FACE_KEYS) snap[k] = p[k] || 0;
+    snap.t = now; H.push(snap);
+    const q = m.q;
+    for (const k of FACE_KEYS) {
+      const d = (DELAY[k] || 0) * 1000;
+      let s = H[H.length - 1];
+      if (d) for (let i = H.length - 1; i >= 0; i--) { s = H[i]; if (now - H[i].t >= d) break; }
+      q[k] = s[k];
+    }
+    q.bLi *= m.asymL; q.bLo *= m.asymL; q.bRi *= m.asymR; q.bRo *= m.asymR;
+    q.cL += m.smirk; q.cR -= m.smirk;
+    // 깜빡임: 2~6초 무작위(긴장하면 잦게), 빨리 감고 천천히 뜬다, 가끔 두 번
+    if (now > m.nextBlink || (m.blinkAt && now - m.bT0 > 600)) {
+      m.bT0 = now; m.dbl = Math.random() < 0.15; m.blinkAt = 0;
+      m.nextBlink = now + (mood === 'nervous' ? rr(900, 2600) : rr(2000, 6000));
+    }
+    const bk = x => x < 0 ? 0 : x < 70 ? easeIn(x / 70) : x < 95 ? 1 : x < 240 ? 1 - easeOut((x - 95) / 145) : 0;
+    const bt = now - m.bT0, k = Math.max(bk(bt), m.dbl ? bk(bt - 260) : 0);
+    q.open = q.open * (1 - k) * (1 - Math.max(0, m.ep) * 0.35);   // 아래를 보면 눈꺼풀도 내려온다
+    // 침 삼키기: 입술을 다문다
+    const sw = now - m.swS < 480 ? Math.sin(Math.PI * (now - m.swS) / 480) : 0;
+    if (sw) { q.mw -= 2.5 * sw; q.mOpen = Math.min(q.mOpen, 0); }
+    // 말하기: 음절 같은 노이즈 턱 움직임, 시작·끝은 부드럽게
+    let talk = 0;
+    if (this.talkUntil > now) {
+      const env = smooth(clamp((this.talkUntil - now) / 160, 0, 1));
+      talk = Math.max(0, vnoise(now * 0.0068 + this.seed) * 1.2 + 0.3) * 4.2 * env;
+    }
+    return { q, talk };
+  }
   face(p, now) {
+    if (this.m2) {
+      const src = (this.actor && this.actor._pRaw) || p;
+      const { q, talk } = this.face2(src, now);
+      const w = faceWeights(q, talk);
+      for (const { o, map } of this.meshes) { const inf = o.morphTargetInfluences; for (let i = 0; i < map.length; i++) if (map[i] >= 0) inf[map[i]] = w[i]; }
+      this.drops(p, now);
+      return;
+    }
     let talk = 0;
     if (this.talkUntil > now) talk = Math.max(0, Math.sin(now * 0.028) * Math.sin(now * 0.011 + 1)) * 4.5;
     const w = faceWeights(p, talk);
@@ -370,7 +550,10 @@ export class RealCharacter {
       const inf = o.morphTargetInfluences;
       for (let i = 0; i < map.length; i++) if (map[i] >= 0) inf[map[i]] = w[i];
     }
-    // 땀(이마 옆)·눈물(눈 아래)
+    this.drops(p, now);
+  }
+  // 땀(이마 옆)·눈물(눈 아래)
+  drops(p, now) {
     this.sweat.visible = p.sweat > 0.3; this.tear.visible = p.tear > 0.3;
     if (this.sweat.visible || this.tear.visible) {
       this.root.updateWorldMatrix(true, true);
@@ -384,6 +567,13 @@ export class RealCharacter {
     if (!this._blink || t > this._blink) { this._blinkT0 = t; this._blink = t + 2000 + Math.random() * 4000; }
     const bt = (t - (this._blinkT0 || 0)) / 150;
     p.open = bt >= 0 && bt <= 1 ? Math.abs(1 - 2 * bt) : 1;
+    if (this.m2) {
+      // 깜빡임은 face2가 한다. 미소는 켜졌다 꺼지지 않고 노이즈로 천천히 오르내린다
+      p.open = 1;
+      const sm = smooth(clamp(fbm(t * 0.00011 + this.seed) * 1.6 - 0.1, 0, 1));
+      p.curve = sm * 2; p.cL = -sm * 2; p.cR = -sm * 2;
+      return p;
+    }
     const sm = Math.sin(t * 0.0004 + this.seed) > 0.7 ? 1 : 0;
     p.curve = sm * 2; p.cL = -sm * 2; p.cR = -sm * 2;
     return p;

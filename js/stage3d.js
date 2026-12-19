@@ -967,7 +967,7 @@ function upgradeChars() {
     if (!c || c.real) return c;
     const src = Real.ready(Real.modelFor(c.ch)); if (!src) return c;
     const n = new Real.RealCharacter(src, c.ch, c.opts, REAL_K);
-    n.actor = c.actor; n.seat = c.seat;
+    n.actor = c.actor; n.seat = c.seat; if (c.m2) n.m2 = true;
     n.root.position.copy(c.root.position); n.root.rotation.copy(c.root.rotation); n.root.visible = c.root.visible;
     n.lookAt.copy(c.lookAt); n.setFan(c.fanCount || 0); n.setBase(c.base);
     const parent = c.root.parent; if (parent) { parent.remove(c.root); parent.add(n.root); }
@@ -1248,6 +1248,7 @@ function frame(t) {
   camera.lookAt(ST.camTgt);
   // 캐릭터
   const P = CL.Psych;
+  Real.shared.player.copy(camera.position);
   const updateC = c => { const p = c.actor && P ? P.frameParams(c.actor, t) : c.idleFace(t); c.update(dt, t, p); };
   ST.chars.forEach(updateC);
   if (ST.dealer) updateC(ST.dealer);
@@ -1424,7 +1425,7 @@ const stage = {
     ST.game = o.game; ST.me = o.me || null; ST.labels = o.labels || new Map();
     setFelt(o.tier || 0, o.game === 'blackjack');
     const seats = seatLayout(o.opps.length);
-    o.opps.forEach((a, k) => { const c = makeChar(a); placeChar(c, seats[k].x, seats[k].z); c.seat = seats[k]; c.setFan(0); scene.add(c.root); ST.chars.set(a.uid, c); });
+    o.opps.forEach((a, k) => { const c = makeChar(a); if (k === 0 && Real.MOTION === 'one') c.m2 = true; placeChar(c, seats[k].x, seats[k].z); c.seat = seats[k]; c.setFan(0); scene.add(c.root); ST.chars.set(a.uid, c); });
     if (o.dealer) {
       const d = makeChar(o.dealer, { standing: true }); placeChar(d, 0, -0.2); d.setBase('standing'); d.setFan(0); scene.add(d.root); ST.dealer = d;
     }

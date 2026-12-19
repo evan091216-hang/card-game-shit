@@ -97,6 +97,7 @@
         if (k > 0.12) p = F.addDelta(p, F.MICRO[a.micro.key].d, envelope(t) * k);
       }
     }
+    a._pRaw = p; // 깜빡임 넣기 전 값(3D 모션 2는 깜빡임을 따로 그린다)
     if (now > a.nextBlink) { a.blinkT0 = now; a.nextBlink = now + 2200 + Math.random() * 3800; }
     const bt = (now - a.blinkT0) / 150;
     if (bt >= 0 && bt <= 1) p = Object.assign({}, p, { open: p.open * Math.abs(1 - 2 * bt) });
