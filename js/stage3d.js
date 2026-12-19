@@ -980,6 +980,14 @@ function upgradeChars() {
   ST.lobbyNPC = ST.lobbyNPC.map(swap);
   renderer.shadowMap.needsUpdate = true;
 }
+// 동작 클립: 실사·모션 2 캐릭터는 클립(예비 동작·IK 접촉)으로, 아니면 예전 자세 순서로
+function act(c, name, seq, o) { if (!c) return; if (c.clip && c.clip(name, o)) return; c.play(seq); }
+// 캐릭터 앞 테이블 위 두 손 자리(몸 기준 좌우 dx, 높이 y, 앞 z) → 월드. one이면 오른손 하나만
+function handPts(c, dx, y, z, one) {
+  const r = c.root.localToWorld(new V3(-Math.abs(dx) || 0, y, z));
+  if (one) { const t = c.root.localToWorld(new V3(dx, y, z)); return { target: t }; }
+  return { target: r, target2: c.root.localToWorld(new V3(Math.abs(dx), y, z)) };
+}
 function placeChar(c, x, z) {
   c.root.position.set(x, 0, z);
   c.root.rotation.y = Math.atan2(-x, -z);
@@ -1454,6 +1462,9 @@ const stage = {
     ST.chars.forEach(c => { c.worldHead(_v); const w = _v.clone(); _v.project(camera); out.heads.push({ w: w.toArray().map(v => +v.toFixed(2)), ndc: [+_v.x.toFixed(2), +_v.y.toFixed(2)] }); });
     return out;
   },
+  // 개발용: 상대 캐릭터와 손 자리(동작 클립 확인)
+  _char(i) { return Array.from(ST.chars.values())[i || 0]; },
+  _handPts: (c, dx, y, z, one) => handPts(c, dx, y, z, one),
   // 개발용: 카메라를 원하는 곳에 둔다(자동 배치는 다음 relayout 때 돌아온다)
   _peek(p, t) { ST.camPosT.fromArray(p); ST.camTgtT.fromArray(t); camera.position.fromArray(p); },
   relayout() { if (ST.mode === 'game') { ST.stageFrac = layoutFrac(); fitGameCamera(); } },
@@ -1496,7 +1507,7 @@ const stage = {
   },
   draw(a) {
     const c = charOf(a);
-    if (c) c.play([['draw', 260], ['idle', 120]]);
+    act(c, 'draw', [['draw', 260], ['idle', 120]], { target: deckWorld(new V3()) });
     const to = c ? c.worldHand(false, new V3()) : meWorld(new V3());
     flyCard(deckWorld(new V3()), to, null, { dur: 330, arc: 0.1 });
     if (c) c.setFan(Math.min(7, (c.fanCount || 0) + 1));
@@ -1504,13 +1515,13 @@ const stage = {
   discard(a, card) {
     const c = charOf(a);
     const from = c ? c.worldHand(true, new V3()) : meWorld(new V3());
-    if (c) { c.play([['reach', 300], ['idle', 100]]); c.setFan(Math.max(0, (c.fanCount || 0) - 1)); }
+    if (c) { act(c, 'discard', [['reach', 300], ['idle', 100]], { target: pilePos(new V3()) }); c.setFan(Math.max(0, (c.fanCount || 0) - 1)); }
     return flyCard(from, pilePos(new V3()), card, { keep: 'pile', dur: 420, spin: true });
   },
   meld(a, cards) {
     const c = charOf(a);
     const base = c ? new V3(c.root.position.x * 0.52, 0.782, c.root.position.z * 0.52) : new V3(0, 0.782, 0.55);
-    if (c) { c.play([['reach', 320], ['idle', 100]]); c.setFan(Math.max(0, (c.fanCount || 0) - cards.length)); }
+    if (c) { act(c, 'meld', [['reach', 320], ['idle', 100]], { target: base }); c.setFan(Math.max(0, (c.fanCount || 0) - cards.length)); }
     const from = c ? c.worldHand(true, new V3()) : meWorld(new V3());
     const own = ST.tableCards.filter(m => m.userData.owner === (a && a.uid)).length;
     cards.forEach((card, k) => {
@@ -1544,10 +1555,10 @@ const stage = {
         tween(600 + k * 8, t => { const e = easeOut(t); ch.pos.lerpVectors(p0, p1, e); ch.pos.y += Math.sin(Math.PI * t) * 0.12; T.chipsDirty = true; }, null);
       });
       setTimeout(() => { T.chipList.length = 0; T.chipsDirty = true; }, 1600 * speedK());
-      if (rc) rc.play([['push', 400], ['idle', 100]]);
+      if (rc) act(rc, 'push', [['push', 400], ['idle', 100]], handPts(rc, 0.12, 0.8, 0.55));
       return;
     }
-    if (c) c.play([['push', 380], ['idle', 120]]);
+    if (c) act(c, 'push', [['push', 380], ['idle', 120]], handPts(c, 0.1, 0.8, 0.5));
     const src = c ? c.worldHand(true, new V3()) : new V3(0, 0.85, 0.85);
     T.group.worldToLocal(src);
     cols.forEach((col, k) => {
@@ -1564,19 +1575,19 @@ const stage = {
   pose(a, name) {
     const c = charOf(a); if (!c) return;
     const V = CL.voice;
-    if (name === 'cheer') { c.play([['cheerUp', 900], ['fist', 500]]); if (V) V.react(a, 'laugh'); }
+    if (name === 'cheer') { act(c, 'cheer', [['cheerUp', 900], ['fist', 500]]); if (V) V.react(a, 'laugh'); }
     else if (name === 'slam') stage.slam(a);
-    else if (name === 'slump') { c.play([['slump', 2200]]); if (V) V.react(a, 'sigh'); }
-    else if (name === 'confident') c.play([['confident', 2200]]);
-    else if (name === 'think') c.play([['think', 1600]]);
-    else if (name === 'peek') c.play([['peek', 700]]);
-    else if (name === 'deal') c.play([['deal', 300], ['standing', 100]]);
+    else if (name === 'slump') { act(c, 'slump', [['slump', 2200]]); if (V) V.react(a, 'sigh'); }
+    else if (name === 'confident') act(c, 'confident', [['confident', 2200]]);
+    else if (name === 'think') act(c, 'think', [['think', 1600]]);
+    else if (name === 'peek') act(c, 'peek', [['peek', 700]]);
+    else if (name === 'deal') act(c, 'deal', [['deal', 300], ['standing', 100]]);
     else c.play([[name, 800]]);
   },
   // 책상 쾅: 두 팔을 들었다가 내리치면 화면이 흔들리고 칩이 튄다
   slam(a) {
     const c = charOf(a); if (!c) return;
-    c.play([['slamUp', 330], ['slamDown', 260], ['slump', 1300]]);
+    act(c, 'slam', [['slamUp', 330], ['slamDown', 260], ['slump', 1300]], handPts(c, 0.15, 0.785, 0.42));
     setTimeout(() => {
       ST.shakeT = 1; c.shake = 1;
       if (CL.sound && CL.sound.slam) CL.sound.slam();
@@ -1608,7 +1619,7 @@ const stage = {
   // 블랙잭: 카드 한 장을 대상 앞에 놓는다 (faceDown 가능)
   bjCard(toDealer, idx, card, faceDown, handIdx) {
     const base = toDealer ? new V3(-0.12 + idx * 0.085, 0.782, 0.2) : new V3(-0.06 + idx * 0.05 + ((handIdx || 0) - 0.5) * 0.3 * (ST.bjHands > 1 ? 1 : 0), 0.782 + idx * 0.0007, 0.62 - idx * 0.025);
-    if (toDealer && ST.dealer) ST.dealer.play([['deal', 260], ['standing', 100]]);
+    if (toDealer && ST.dealer) act(ST.dealer, 'deal', [['deal', 260], ['standing', 100]]);
     return flyCard(deckWorld(new V3()), base, faceDown ? null : card, { keep: 'meld', dur: 340, yaw: toDealer ? 0 : -0.08 }).then(m => { m.userData.bj = { toDealer, idx, handIdx: handIdx || 0 }; return m; });
   },
   bjFlip(card) {
@@ -1616,14 +1627,14 @@ const stage = {
     if (!m || !card) return;
     setCardFace(m, card);
     if (CL.sound && CL.sound.flip) CL.sound.flip();
-    if (ST.dealer) ST.dealer.play([['peek', 400], ['standing', 100]]);
+    if (ST.dealer) act(ST.dealer, 'peek', [['peek', 400], ['standing', 100]]);
     const r0 = m.rotation.z;
     tween(380, t => { m.rotation.z = lerp(Math.PI, 0, ease(t)); m.position.y = 0.782 + Math.sin(Math.PI * t) * 0.06; });
   },
   clearTable() { resetTable(); ST.bj = null; },
   fold(a) {
     const c = charOf(a); if (!c) return;
-    c.play([['reach', 260], ['slump', 900], ['idle', 100]]);
+    act(c, 'fold', [['reach', 260], ['slump', 900], ['idle', 100]], handPts(c, 0, 0.8, 0.6));
     if (CL.sound && CL.sound.fold) CL.sound.fold();
     const from = c.worldHand(false, new V3());
     for (let k = 0; k < Math.min(2, c.fanCount || 2); k++) setTimeout(() => flyCard(from, new V3(-0.1 + k * 0.03, 0.782, 0.12), null, { dur: 380, keep: 'pile', faceUp: false }), k * 80);
@@ -1646,11 +1657,13 @@ const stage = {
     const c = charOf(a); if (!c) return;
     const base = { confident: 'confident', nervous: 'nervous', sad: 'slump', annoyed: 'nervous' }[key];
     c.setBase(base && hold !== 0 ? (key === 'sad' ? 'idle' : base) : (c.opts.standing ? 'standing' : 'idle'));
-    if (key === 'excited' && !c.action) c.play([['fist', 700]]);
-    if (key === 'sad' && !c.action) c.play([['slump', 1500]]);
-    if (key === 'annoyed' && !c.action && Math.random() < 0.5) c.play([['nodDown', 400]]);
+    if (key === 'excited' && !c.action) act(c, 'fist', [['fist', 700]]);
+    if (key === 'sad' && !c.action) act(c, 'slump', [['slump', 1500]]);
+    if (key === 'annoyed' && !c.action && Math.random() < 0.5) act(c, 'nodDown', [['nodDown', 400]]);
   },
-  onThink(a, on) { const c = charOf(a); if (!c) return; if (on) c.play([['think', 1400]]); },
+  onThink(a, on) { const c = charOf(a); if (!c) return; if (on) act(c, 'think', [['think', 1400]]); },
+  // 체크: 테이블을 손가락으로 두 번 톡톡
+  check(a) { const c = charOf(a); if (c) act(c, 'check', [['nodDown', 300]], handPts(c, -0.08, 0.785, 0.45, true)); },
   onSay(a, text) {
     const c = charOf(a) || (ST.mine && ST.me && a.uid === ST.me.uid ? ST.mine : null);
     if (c) c.talkUntil = now() + Math.min(2200, 260 + String(text).length * 110);

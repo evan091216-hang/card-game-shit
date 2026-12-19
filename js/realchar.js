@@ -32,6 +32,81 @@ function spring(st, key, target, w, z, dt) {
   st[key + 'v'] = nv; st[key] = x + nv * dt;
   return st[key];
 }
+// 작은 연립방정식(가우스 소거)
+function solveN(A, b) {
+  const n = b.length; A = A.map((r, i) => r.concat([b[i]]));
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; const d = A[c][c] || 1e-9;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c] / d; for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; }
+  }
+  return A.map((r, i) => r[n] / (r[i] || 1e-9));
+}
+// 동작 클립: p = 자세 이름 또는 관절 값, add = 기준 자세에 더하는 값, d = 길이(ms), sp = 스프링 빠르기, ik = 손을 목표에 닿게(r|l|both), up = 목표 위 높이
+// 스프링이 살짝 넘치므로 본 동작 끝의 '넘침'은 따로 키를 두지 않아도 생긴다
+const CLIPS = {
+  draw: { keys: [
+    { add: { lean: -0.03, rsx: 0.15, re: -0.3 }, d: 90, sp: 14 },                       // 예비: 살짝 몸을 뒤로, 손을 당긴다
+    { p: 'draw', ik: 'r', up: 0.02, d: 230, sp: 13 },                                   // 덱으로 손을 뻗는다
+    { p: { rsx: -0.7, rsz: 0.0, re: -1.7, rw: 0.3 }, d: 170, sp: 11 },                  // 부채 쪽으로 가져온다
+  ] },
+  discard: { keys: [
+    { add: { lean: -0.02, rsx: 0.25, re: -0.55, rw: 0.45 }, d: 90, sp: 16 },            // 예비: 손목을 젖힌다
+    { p: 'reach', ik: 'r', up: 0.05, d: 210, sp: 15 },                                  // 던지듯 뻗는다
+    { add: { rw: -0.35 }, p: 'reach', d: 90, sp: 18 },                                  // 손목 털기(팔로스루)
+  ], settle: 8 },
+  meld: { keys: [
+    { add: { rsx: 0.15, re: -0.35 }, d: 80, sp: 14 },
+    { p: 'reach', ik: 'r', up: 0.03, d: 260, sp: 11 },                                  // 내려놓기: 조금 느리게
+    { p: 'reach', ik: 'r', up: 0.015, d: 140, sp: 14 },                                 // 눌러 놓는 접촉
+  ], settle: 7 },
+  push: { keys: [
+    { add: { lean: -0.04, lsx: 0.2, le: -0.4, rsx: 0.2, re: -0.4 }, d: 110, sp: 14 },   // 예비: 두 손을 몸 쪽으로
+    { p: 'push', ik: 'both', up: 0.03, d: 320, sp: 9 },                                 // 테이블 위로 쓸 듯이 민다
+    { p: 'push', ik: 'both', up: 0.025, d: 90, sp: 12 },
+  ], settle: 6 },
+  check: { keys: [
+    { p: 'reach', ik: 'r', up: 0.07, d: 150, sp: 14 },                                  // 손을 테이블 위로
+    { p: 'reach', ik: 'r', up: 0.005, d: 80, sp: 30 },                                  // 톡
+    { p: 'reach', ik: 'r', up: 0.05, d: 100, sp: 24 },
+    { p: 'reach', ik: 'r', up: 0.005, d: 80, sp: 30 },                                  // 톡
+    { p: 'reach', ik: 'r', up: 0.06, d: 90, sp: 18 },
+  ], settle: 8 },
+  fold: { keys: [
+    { add: { hp: 0.12, lsx: 0.1 }, d: 130, sp: 10 },                                    // 패를 한 번 본다
+    { p: { lean: 0.25, lsx: -1.2, lsz: -0.05, le: -0.5, lw: -0.3 }, ik: 'l', up: 0.06, d: 230, sp: 14 }, // 던진다
+    { p: { lean: 0.02, hp: 0.15, hr: 0.06 }, d: 700, sp: 5 },                           // 등을 기대며 체념
+  ], settle: 6 },
+  slam: { keys: [
+    { p: 'slamUp', add: { lean: -0.04 }, d: 420, sp: 10 },                              // 크게 들어 올린다(예비)
+    { p: 'slamDown', ik: 'both', up: 0.01, d: 200, sp: 34 },                            // 내리친다
+    { p: 'slamDown', ik: 'both', up: 0.012, d: 200, sp: 20 },                         // 손바닥을 붙인 채 버틴다
+    { p: 'slump', d: 1100, sp: 5 },
+  ], settle: 5 },
+  cheer: { react: true, keys: [
+    { p: { lean: 0.2, hp: 0.12, lsx: -0.6, le: -1.9, rsx: -0.6, re: -1.9 }, d: 170, sp: 14 }, // 웅크렸다가
+    { p: 'cheerUp', d: 560, sp: 11 },                                                    // 번쩍
+    { p: { lean: 0.05, hp: -0.05, lsx: -2.0, lsz: 0.3, le: -1.2, rsx: -1.5, rsz: 0.1, re: -2.0 }, d: 200, sp: 16 }, // 한 번 당겨 내리고
+    { p: 'cheerUp', d: 260, sp: 14 },
+    { p: 'fist', d: 500, sp: 8 },
+  ], settle: 6 },
+  think: { react: true, keys: [
+    { add: { hr: 0.05, hp: -0.06 }, d: 160, sp: 8 },
+    { p: 'think', d: 1400, sp: 6 },
+  ], settle: 5 },
+  slump: { react: true, keys: [{ add: { lean: -0.05, hp: -0.08 }, d: 200, sp: 8 }, { p: 'slump', d: 2000, sp: 4 }], settle: 4 },
+  confident: { react: true, keys: [{ add: { lean: 0.04 }, d: 150, sp: 9 }, { p: 'confident', d: 2100, sp: 6 }], settle: 5 },
+  fist: { react: true, keys: [{ add: { rsx: 0.2, re: -0.3 }, d: 110, sp: 14 }, { p: 'fist', d: 600, sp: 12 }], settle: 7 },
+  nodDown: { react: true, keys: [{ add: { hp: -0.05 }, d: 90, sp: 12 }, { p: 'nodDown', d: 380, sp: 10 }], settle: 8 },
+  // 딜러: 손목을 젖혔다가 튕기듯 돌린다
+  deal: { keys: [
+    { p: { lean: 0.08, rsx: -0.9, rsz: 0.2, re: -1.25, rw: 0.45 }, d: 80, sp: 18 },
+    { p: 'deal', add: { rw: -0.35 }, d: 150, sp: 20 },
+    { p: 'deal', d: 80, sp: 14 },
+  ], settle: 9 },
+  peek: { keys: [{ add: { hp: 0.06 }, d: 100, sp: 10 }, { p: 'peek', d: 400, sp: 8 }], settle: 8 },
+};
+
 // 표정 부위별 시차: 눈썹 → 눈 → 입 (초)
 const FACE_KEYS = ['bLi', 'bLo', 'bRi', 'bRo', 'vein', 'open', 'low', 'mw', 'curve', 'cL', 'cR', 'mOpen', 'round', 'wobble', 'sweat', 'tear'];
 const DELAY = { open: 0.12, low: 0.12, mw: 0.26, curve: 0.26, cL: 0.26, cR: 0.26, mOpen: 0.24, round: 0.24, wobble: 0.2 };
@@ -341,11 +416,68 @@ export class RealCharacter {
   setFan(n) { this.fanCount = n; const k = Math.min(7, n); this.fan.visible = k > 0; if (k > 0) this.fan.geometry = this.K.fanGeo(k); }
   play(seq, then) { this.action = { seq, i: 0, t0: performance.now(), then: then || null }; this.applyPose(seq[0][0]); }
   applyPose(name) {
+    if (typeof name === 'object') { for (const k of this.K.JOINTS) this.T[k] = name[k] || 0; this.speed = name.speed || 9; return; }
     const P = this.K.POSES, p = Object.assign({}, P.idle, P[this.base] || {}, P[name] || {});
     for (const k of this.K.JOINTS) this.T[k] = p[k] || 0;
     this.speed = (P[name] && P[name].speed) || 9;
   }
   setBase(name) { this.base = name; if (!this.action) this.applyPose(name); }
+  // ---- 동작 클립(2단계 C): 예비 동작 → 본 동작 → 넘침·안착. 손이 닿는 곳은 IK로 맞춘다 ----
+  // o: { target: V3(월드), target2: V3(두 손일 때 왼손), then }
+  clip(name, o) {
+    const C = CLIPS[name]; if (!C || !this.m2) return false;
+    o = o || {};
+    const P = this.K.POSES, JN = this.K.JOINTS, ch = this.ch || {};
+    const base = Object.assign({}, P.idle, P[this.base] || {});
+    const pers = ch.pers || { aggr: 0.5 };
+    const slow = /졸린|느긋한|신중한/.test(ch.trait || ''), fast = /날쌘|대담한|까칠한/.test(ch.trait || '');
+    const amp = 0.85 + (pers.aggr ?? 0.5) * 0.35;                      // 공격적일수록 동작이 크다
+    const tempo = slow ? 0.85 : fast ? 1.15 : 1;                       // 성격에 따른 빠르기
+    const seq = [];
+    // 반응형 동작(환호·한숨 등)만 반응 시간을 둔다. 카드·칩 동작은 카드가 바로 날아가므로 지연 없음
+    if (C.react) seq.push([Object.assign({}, this.T, { speed: 6 }), slow ? rr(180, 320) : fast ? rr(0, 60) : rr(60, 160)]);
+    for (const k of C.keys) {
+      const src = Object.assign({}, base, typeof k.p === 'string' ? P[k.p] : (k.p || {}));
+      const pose = {};
+      for (const j of JN) { const b = base[j] || 0, v = (src[j] ?? b) + ((k.add && k.add[j]) || 0); pose[j] = b + (v - b) * (k.ik ? 1 : amp); }
+      pose.speed = (k.sp || 9) * tempo;
+      if (k.ik && o.target) {
+        const tg = _v2.copy(k.ik === 'l' && o.target2 ? o.target2 : o.target); if (k.up) tg.y += k.up;
+        if (k.ik === 'both') { this.solveArm(pose, 1, o.target, k.up || 0); this.solveArm(pose, 0, o.target2 || o.target, k.up || 0, true); }
+        else this.solveArm(pose, k.ik === 'l' ? 0 : 1, tg, 0);
+      }
+      seq.push([pose, Math.round(k.d / tempo)]);
+    }
+    seq.push([Object.assign({}, base, { speed: (C.settle || 8) * tempo }), 60]);
+    this.play(seq, o.then);
+    return true;
+  }
+  // 팔 IK: 자세 pose에서 손(손목 앞)이 target(월드)에 닿도록 어깨 들기·벌리기·팔꿈치(+몸 숙이기)를 감쇠 최소제곱으로 푼다.
+  // 실제 뼈로 손 위치를 재므로 모델마다 팔 길이가 달라도 맞는다. 동작 시작 때 한 번만 푼다
+  solveArm(pose, side, target, up, keepLean) {
+    const L = side === 0, keys = [L ? 'lsx' : 'rsx', L ? 'lsz' : 'rsz', L ? 'le' : 're'].concat(keepLean ? [] : ['lean']);
+    const lo = [-2.9, -0.7, -2.6, 0], hi = [0.4, 0.9, 0, 0.55], reg = [0.002, 0.004, 0.002, 0.05];
+    const saveJ = Object.assign({}, this.J), now = performance.now(), wr = this.arms[side].wr;
+    const tgt = new V3().copy(target); tgt.y += up || 0;
+    // 팔이 닿지 않는 곳(가운데 더미 등)은 어깨→목표 방향으로 팔 길이의 90%까지만: 안 그러면 팔을 엉뚱하게 치켜든다
+    const sd = L ? 'l' : 'r', B = this.B;
+    if (!this.armLen) this.armLen = [0, 1].map(i => { const s2 = i ? 'r' : 'l', a = B['upperarm_' + s2].getWorldPosition(new V3()), b = B['lowerarm_' + s2].getWorldPosition(new V3()), c = B['hand_' + s2].getWorldPosition(new V3()); return a.distanceTo(b) + b.distanceTo(c) + 0.06; });
+    const sh = B['upperarm_' + sd].getWorldPosition(new V3()), dv = tgt.clone().sub(sh), R = this.armLen[side] * (keepLean ? 0.9 : 1.05);
+    if (dv.length() > R) tgt.copy(sh).addScaledVector(dv, R / dv.length());
+    const x = keys.map(k => pose[k] || 0), x0 = x.slice();
+    const hand = xs => { for (const k of this.K.JOINTS) this.J[k] = pose[k] || 0; keys.forEach((k, i) => { this.J[k] = xs[i]; }); this.pose(now); wr.updateWorldMatrix(true, false); return wr.getWorldPosition(new V3()); };
+    for (let it = 0; it < 6; it++) {
+      const h0 = hand(x), r = tgt.clone().sub(h0);
+      if (r.length() < 0.008) break;
+      const Jc = keys.map((_, i) => { const xp = x.slice(); xp[i] += 0.03; return hand(xp).sub(h0).divideScalar(0.03); });
+      const n = keys.length, A = [], b = [];
+      for (let i = 0; i < n; i++) { A.push([]); for (let k = 0; k < n; k++) A[i].push(Jc[i].dot(Jc[k]) + (i === k ? reg[i] + 0.01 : 0)); b.push(Jc[i].dot(r) - reg[i] * (x[i] - x0[i])); }
+      const d = solveN(A, b);
+      for (let i = 0; i < n; i++) x[i] = clamp(x[i] + clamp(d[i], -0.6, 0.6), lo[i], hi[i]);
+    }
+    keys.forEach((k, i) => { pose[k] = x[i]; });
+    Object.assign(this.J, saveJ); this.pose(now);
+  }
   worldHand(right, out) { return this.arms[right ? 1 : 0].wr.getWorldPosition(out); }
   worldHead(out) { return this.head.getWorldPosition(out); }
 
