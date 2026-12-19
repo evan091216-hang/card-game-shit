@@ -14,8 +14,8 @@ const AX = new V3(1, 0, 0), AY = new V3(0, 1, 0), AZ = new V3(0, 0, 1);
 const _q1 = new Q(), _q2 = new Q(), _q3 = new Q(), _v = new V3(), _v2 = new V3();
 
 // ---------- 모션 2 (2단계): 부드러운 노이즈 + 이징 + 스프링. 사인 반복과 선형 보간을 쓰지 않는다 ----------
-// ?motion=one(기본: 상대 1명만) | all | off
-export const MOTION = (() => { try { return new URLSearchParams(location.search).get('motion') || 'one'; } catch (e) { return 'one'; } })();
+// ?motion=all(기본) | one(상대 1명만, 비교용) | off(예전 모션)
+export const MOTION = (() => { try { return new URLSearchParams(location.search).get('motion') || 'all'; } catch (e) { return 'all'; } })();
 // 무대가 매 프레임 채워 주는 공용 위치: 플레이어(카메라)·테이블 가운데
 export const shared = { player: new V3(0, 1.1, 2.2), center: new V3(0, 0.78, 0) };
 const h1 = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -481,7 +481,7 @@ export class RealCharacter {
     if (m.lastFocus.distanceToSquared(this.lookAt) > 0.0025) { m.lastFocus.copy(this.lookAt); m.mode = 'focus'; m.until = now + rr(1200, 3000); }
     if (now > m.until) {
       const nerv = mood === 'nervous' || mood === 'sad', conf = mood === 'confident';
-      const W = { focus: nerv ? 0.3 : conf ? 0.4 : 0.5, cards: this.fanCount > 0 ? (nerv ? 0.25 : 0.15) : 0, center: 0.15, player: nerv ? 0.05 : conf ? 0.35 : 0.15, away: nerv ? 0.3 : 0.05 };
+      const W = { focus: nerv ? 0.3 : conf ? 0.4 : 0.5, cards: this.fanCount > 0 ? (nerv ? 0.25 : 0.15) : 0, center: 0.15, player: this.m.noPlayer ? 0 : nerv ? 0.05 : conf ? 0.35 : 0.15, away: nerv ? 0.3 : 0.05 };
       let r = Math.random() * Object.values(W).reduce((a, b) => a + b, 0);
       for (const k in W) { r -= W[k]; if (r <= 0) { m.mode = k; break; } }
       if (m.mode === 'away') m.gazeAway.set(rr(-1.2, 1.2), rr(0.55, 0.8), rr(-0.4, 0.6)).applyMatrix4(this.root.matrixWorld);

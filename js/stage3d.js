@@ -976,7 +976,7 @@ function upgradeChars() {
   };
   ST.chars.forEach((c, k) => ST.chars.set(k, swap(c)));
   if (ST.dealer) ST.dealer = swap(ST.dealer);
-  if (ST.mine) { const m = swap(ST.mine); if (m !== ST.mine) { m.root.traverse(x => { const two = x.layers.isEnabled(2); x.layers.set(1); if (two) x.layers.enable(2); }); ST.mine = m; } }
+  if (ST.mine) { const m = swap(ST.mine); if (m.m) m.m.noPlayer = true; if (m !== ST.mine) { m.root.traverse(x => { const two = x.layers.isEnabled(2); x.layers.set(1); if (two) x.layers.enable(2); }); ST.mine = m; } }
   ST.lobbyNPC = ST.lobbyNPC.map(swap);
   renderer.shadowMap.needsUpdate = true;
 }
@@ -1431,7 +1431,7 @@ const stage = {
     }
     if (o.me) {
       // 내 아바타: 내 자리에 앉되 메인 카메라에는 안 보이는 층(1)에 둔다. 내 얼굴 창에서만 보인다
-      const m = makeChar(o.me); placeChar(m, 0, 1.45); m.root.traverse(x => { const two = x.layers.isEnabled(2); x.layers.set(1); if (two) x.layers.enable(2); }); scene.add(m.root); ST.mine = m;
+      const m = makeChar(o.me); if (m.m) m.m.noPlayer = true; placeChar(m, 0, 1.45); m.root.traverse(x => { const two = x.layers.isEnabled(2); x.layers.set(1); if (two) x.layers.enable(2); }); scene.add(m.root); ST.mine = m;
       m.lookAt.set(0, 0.85, 0);
     }
     T.deck.visible = o.game !== 'blackjack' && o.game !== 'holdem';
