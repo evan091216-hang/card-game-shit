@@ -145,6 +145,7 @@
         if (put) { CL.sound.chip(); T.fx.chips(actor, put); }
         if (a.type === 'fold') T.fx.fold(actor);
         if (a.type === 'check' && i > 0) T.fx.check(actor);
+        if (put && p.chips === 0) T.fx.allin(actor);
         if (put && p.chips === 0 && i > 0) Ps.setMood(actor, 'confident', 1800);
         if (i > 0) {
           if (a.type === 'raise' && st.cur > wasCur) {

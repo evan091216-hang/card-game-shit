@@ -116,6 +116,7 @@
       fan: (a, n) => st() && st().fan(a, n),
       fold: a => st() && st().fold(a),
       check: a => st() && st().check && st().check(a),
+      allin: a => st() && st().allin && st().allin(a),
       board: cs => st() && st().board(cs),
       reveal: (a, cs) => st() && st().reveal(a, cs),
       bj: (d, hide, hands) => st() && st().bj(d, hide, hands),

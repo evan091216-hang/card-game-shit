@@ -79,7 +79,11 @@ CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome python3 tests/e2e.py
   - stage3d.js의 act(c, clip, 예전 순서, {target,target2})로 부른다. 홀덤 체크는 T.fx.check(연출만).
   - Blender GLB 클립을 쓰지 않은 이유: 관절을 코드로 구동하는 구조라 AnimationMixer와 충돌, 용량 0KB.
 - 개발용: CL.stage._char(i|'dealer'), CL.stage._handPts, CL.stage._peek.
-- 다음: 3단계(카드·칩·카메라 모션), 4단계(UI 디자인 시스템·로비·슬롯), 그래픽/모션 품질 설정.
+- 3단계(카드·칩·카메라, stage3d.js):
+  - flyCard: 수평은 한 곡선, 높이는 0.8에 닿고 남은 거리 미끄러짐 + 3.5mm 톡. 출발 들림, 공중 미세 기울기, 방향 살짝 지나쳤다 복귀, 뒤집기는 닿기 전 끝. 궤적 그래프 docs/art/motion3_card_curve.png.
+  - 칩: 낱개마다 길이·높이·시간차 다름, 착지 후 settleChip(톡 튀고 기우뚱, 인스턴스 기울기). 팟 가져가기는 낮게 쓸어 오기.
+  - 카메라: 임계 감쇠 스프링(camVel), camFx 연출(myturn·showdown·allin·win, 우선순위), 3mm 손떨림, 쾅은 노이즈 흔들림. 홀덤 올인은 T.fx.allin(연출만).
+- 다음: 4단계(UI 디자인 시스템·로비·슬롯), 그래픽/모션 품질 설정.
 
 ## 6. 남은 자잘한 것
 - (해결) 이름표 겹침 → 옆으로 밀고 엇갈리게. 블랙잭 딜러 손 → 테이블 가장자리에 손바닥을 얹음(IK + 아래팔 비틀기).

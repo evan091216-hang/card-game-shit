@@ -16,9 +16,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
 function hash(n) { let x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+// 값 노이즈(-1..1): 격자 사이를 smoothstep으로 잇는다
+function vnoise(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (hash(i) * (1 - u) + hash(i + 1) * u) * 2 - 1; }
 
 // ---------- 재사용 임시 객체 (매 프레임 새로 만들지 않는다) ----------
-const _v = new V3(), _v2 = new V3(), _v3 = new V3(), _v4 = new V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
+const _v = new V3(), _v2 = new V3(), _v3 = new V3(), _v4 = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
 
 // ================= 렌더러 =================
 let renderer, scene, camera, composer, bloom, pmrem;
@@ -927,7 +929,7 @@ function takeCard() {
 // ================= 상태 =================
 const ST = {
   mode: 'none', chars: new Map(), labels: new Map(), me: null, mine: null, focus: null, dealer: null,
-  camPos: new V3(0, 2.6, 6.5), camTgt: new V3(0, 0.9, 0), camPosT: new V3(0, 2.6, 6.5), camTgtT: new V3(0, 0.9, 0),
+  camPos: new V3(0, 2.6, 6.5), camTgt: new V3(0, 0.9, 0), camVel: new V3(), camTgtVel: new V3(), camFx: null, camPosT: new V3(0, 2.6, 6.5), camTgtT: new V3(0, 0.9, 0),
   tweens: [], shakeT: 0, lobbyNPC: [], pile: [], tableCards: [], game: null, seats: [], turnUid: 0, fovT: 50,
 };
 function now() { return performance.now(); }
@@ -983,6 +985,15 @@ function upgradeChars() {
 }
 // 딜러가 쉴 때 두 손을 테이블 가장자리 위에 얹는다(몸 기준 좌표: 오른손, 왼손, 손바닥 아래로 비틀기)
 const DEALER_REST = { r: [-0.17, 0.8, 0.3], l: [0.17, 0.8, 0.3], tw: -0.9 };
+// 카메라 연출: push = 보는 곳 쪽으로 다가가는 비율, look = 시선을 끌어당길 곳(월드), w = 스프링 빠르기
+function camFx(kind, ms, o) {
+  if (ST.mode !== 'game') return;
+  const cur = ST.camFx;
+  // 쇼다운·올인 연출 중에는 '내 차례' 같은 약한 연출이 덮어쓰지 않는다
+  const rank = { myturn: 1, win: 2, showdown: 3, allin: 3 };
+  if (cur && now() < cur.until && rank[cur.kind] > rank[kind]) return;
+  ST.camFx = Object.assign({ kind, until: now() + ms * speedK(), push: 0, w: 2.4 }, o);
+}
 // 동작 클립: 실사·모션 2 캐릭터는 클립(예비 동작·IK 접촉)으로, 아니면 예전 자세 순서로
 function act(c, name, seq, o) { if (!c) return; if (c.clip && c.clip(name, o)) return; c.play(seq); }
 // 캐릭터 앞 테이블 위 두 손 자리(몸 기준 좌우 dx, 높이 y, 앞 z) → 월드. one이면 오른손 하나만
@@ -1069,12 +1080,22 @@ function flyCard(from, to, card, o) {
   const flip0 = o.flipFrom != null ? o.flipFrom : (faceUp ? Math.PI : Math.PI), flip1 = faceUp ? 0 : Math.PI;
   const dur = (o.dur || 430) * speedK();
   const arc = o.arc != null ? o.arc : 0.18;
+  // 3단계: 손에서 살짝 들렸다가(예비) 날아가고, 공중에서 미세하게 흔들리며, 테이블에 놓일 때는 닿은 뒤 조금 미끄러지고 한 번 톡 튄다
+  // 수평 진행은 처음부터 끝까지 한 곡선(멈칫 없음), 높이만 TL에 닿는다 → 닿은 뒤 남은 거리만큼 미끄러진다
+  const land = !!o.keep, TL = land ? 0.8 : 1;
+  const yawOver = (Math.random() - 0.5) * 0.16, wob = Math.random() * 100, tiltK = 0.08 + Math.random() * 0.06;
+  ST._fly = m;
   return new Promise(res => {
     tween(dur, t => {
-      const e = easeOut(t);
-      m.position.lerpVectors(p0, p1, e); m.position.y += Math.sin(Math.PI * t) * arc;
-      m.rotation.set(0, lerp(yaw0, yaw1, e), lerp(flip0, flip1, ease(t)) + (o.spin ? Math.sin(Math.PI * t) * 0.3 : 0));
-      m.scale.setScalar(lerp(o.s0 || 0.8, o.s1 || (o.keep ? 1.15 : 1), e));
+      m.position.lerpVectors(p0, p1, 1 - Math.pow(1 - t, land ? 2.6 : 2.2));
+      if (t < TL) { const u = t / TL; m.position.y += Math.sin(Math.PI * Math.pow(u, 0.85)) * arc + (u < 0.12 ? Math.sin(Math.PI * u / 0.12) * 0.012 : 0); }
+      else { const u = (t - TL) / (1 - TL); m.position.y += u < 0.5 ? Math.sin(Math.PI * u / 0.5) * 0.0035 : 0; }
+      // 방향: 살짝 지나쳤다 돌아온다. 뒤집기는 닿기 전에 끝난다
+      const ty = Math.min(1, t / 0.9), back = 1 + 2.2 * Math.pow(ty - 1, 3) + 1.2 * Math.pow(ty - 1, 2);
+      const air = t < TL ? Math.sin(Math.PI * t / TL) : 0;
+      m.rotation.set(air * tiltK * Math.sin(wob + t * 9), lerp(yaw0, yaw1, back) + yawOver * Math.sin(Math.PI * ty) + (o.spin ? air * 0.6 : 0),
+        lerp(flip0, flip1, ease(Math.min(1, t / (TL * 0.95)))) + air * 0.05 * Math.sin(wob * 1.7 + t * 7));
+      m.scale.setScalar(lerp(o.s0 || 0.8, o.s1 || (o.keep ? 1.15 : 1), easeOut(Math.min(1, t / TL))));
     }, () => {
       m.userData.busy = false;
       if (o.keep) { m.userData.layer = o.keep; if (o.keep === 'pile') { ST.pile.push(m); if (ST.pile.length > 9) { const old = ST.pile.shift(); old.visible = false; old.userData.layer = null; } } else ST.tableCards.push(m); }
@@ -1107,8 +1128,14 @@ function addChip(col, pos) {
 }
 function syncChips() {
   T.chips.count = T.chipList.length;
-  T.chipList.forEach((c, k) => { _q.setFromAxisAngle(_v.set(0, 1, 0), c.rot); _m.compose(c.pos, _q, _v2.set(1, 1, 1)); T.chips.setMatrixAt(k, _m); T.chips.setColorAt(k, _c.set(c.col)); });
+  T.chipList.forEach((c, k) => { _q.setFromAxisAngle(_v.set(0, 1, 0), c.rot); if (c.tilt) _q.premultiply(_q2.setFromAxisAngle(_v.set(Math.cos(c.tiltA), 0, Math.sin(c.tiltA)), c.tilt)); _m.compose(c.pos, _q, _v2.set(1, 1, 1)); T.chips.setMatrixAt(k, _m); T.chips.setColorAt(k, _c.set(c.col)); });
   T.chips.instanceMatrix.needsUpdate = true; if (T.chips.instanceColor) T.chips.instanceColor.needsUpdate = true;
+}
+// 칩이 떨어진 뒤: 한 번 톡 튀고 기우뚱했다가 눕는다
+function settleChip(ch, p) {
+  const y0 = p.y, dirA = Math.random() * TAU;
+  ch.tiltA = dirA;
+  tween(220, t => { ch.pos.y = y0 + Math.sin(Math.PI * Math.min(1, t * 1.6)) * 0.004 * (t < 0.62 ? 1 : 0); ch.tilt = Math.sin(t * Math.PI * 2.5) * 0.18 * (1 - t); T.chipsDirty = true; }, () => { ch.tilt = 0; ch.pos.y = y0; T.chipsDirty = true; });
 }
 function clearChips() { T.chipList.length = 0; syncChips(); }
 function potPos(k, out) { const ring = Math.floor(k / 12), a = (k % 12) / 12 * TAU + ring; return out.set(0.12 + Math.cos(a) * 0.05 * (ring % 3), 0.783 + 0.0068 * (k % 12), 0.08 + Math.sin(a) * 0.05 * (ring % 3)); }
@@ -1263,10 +1290,19 @@ function frame(t) {
   if (T.chipsDirty) { syncChips(); T.chipsDirty = false; }
   // 카메라
   if (ST.mode === 'lobby') lobbyCamera(t);
-  ST.camPos.x = damp(ST.camPos.x, ST.camPosT.x, 2.2, dt); ST.camPos.y = damp(ST.camPos.y, ST.camPosT.y, 2.2, dt); ST.camPos.z = damp(ST.camPos.z, ST.camPosT.z, 2.2, dt);
-  ST.camTgt.x = damp(ST.camTgt.x, ST.camTgtT.x, 2.6, dt); ST.camTgt.y = damp(ST.camTgt.y, ST.camTgtT.y, 2.6, dt); ST.camTgt.z = damp(ST.camTgt.z, ST.camTgtT.z, 2.6, dt);
+  // 3단계 카메라: 임계 감쇠 스프링(출발·도착 모두 부드럽게). 위치는 느리게, 보는 곳은 조금 빠르게.
+  // 상황 연출(내 차례·쇼다운·올인·팟 가져가기)은 기본 자리에 더하는 치우침(camFx)으로, 끝나면 스스로 돌아온다
+  const fx = ST.camFx, live = fx && t < fx.until;
+  const push = live ? fx.push : 0, w = live ? fx.w : 2.4;
+  _v.copy(ST.camTgtT).sub(ST.camPosT);
+  _v2.copy(ST.camPosT).addScaledVector(_v, push); if (live) _v2.y += fx.dy || 0;
+  _v3.copy(ST.camTgtT); if (live && fx.look) _v3.lerp(fx.look, fx.lookK || 0.25);
+  const spr = (x, v, T2, ww) => { for (const k of ['x', 'y', 'z']) { v[k] += (ww * ww * (T2[k] - x[k]) - 2 * ww * v[k]) * dt; x[k] += v[k] * dt; } };
+  spr(ST.camPos, ST.camVel, _v2, w); spr(ST.camTgt, ST.camTgtVel, _v3, w * 1.3);
   camera.position.copy(ST.camPos);
-  if (ST.shakeT > 0) { ST.shakeT = Math.max(0, ST.shakeT - dt * 2.5); camera.position.x += Math.sin(t * 0.09) * 0.02 * ST.shakeT; camera.position.y += Math.cos(t * 0.11) * 0.015 * ST.shakeT; }
+  // 손에 든 듯한 아주 작은 흔들림(3mm 안팎), 책상 쾅은 줄어드는 노이즈 흔들림
+  camera.position.x += vnoise(t * 0.00031) * 0.003; camera.position.y += vnoise(t * 0.00027 + 50) * 0.002;
+  if (ST.shakeT > 0) { ST.shakeT = Math.max(0, ST.shakeT - dt * 2.2); const k = ST.shakeT * ST.shakeT; camera.position.x += vnoise(t * 0.011) * 0.022 * k; camera.position.y += vnoise(t * 0.013 + 9) * 0.016 * k; }
   camera.lookAt(ST.camTgt);
   // 캐릭터
   const P = CL.Psych;
@@ -1479,6 +1515,9 @@ const stage = {
   // 개발용: 상대 캐릭터와 손 자리(동작 클립 확인)
   _char(i) { return i === 'dealer' ? ST.dealer : Array.from(ST.chars.values())[i || 0]; },
   _handPts: (c, dx, y, z, one) => handPts(c, dx, y, z, one),
+  // 개발용: 마지막으로 날아간 카드의 궤적을 t=0..1로 뽑는다
+  _sampleFly(n) { const w = ST.tweens.find(x => x.fn && ST._fly) && ST.tweens[ST.tweens.length - 1], m = ST._fly, out = []; if (!w) return out;
+    for (let i = 0; i <= n; i++) { w.fn(i / n); out.push([m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z].map(v => +v.toFixed(4))); } return out; },
   // 개발용: 카메라를 원하는 곳에 둔다(자동 배치는 다음 relayout 때 돌아온다)
   _peek(p, t) { ST.camPosT.fromArray(p); ST.camTgtT.fromArray(t); camera.position.fromArray(p); },
   relayout() { if (ST.mode === 'game') { ST.stageFrac = layoutFrac(); fitGameCamera(); } },
@@ -1492,6 +1531,9 @@ const stage = {
   focus(a) { ST.focus = a || null; },
   turn(a) {
     ST.turnUid = a ? a.uid : 0;
+    // 내 차례: 살짝 다가가며 내려다본다. 남의 차례가 오면 '내 차례' 연출만 풀린다
+    if (a && ST.me && a.uid === ST.me.uid) camFx('myturn', 60000, { push: 0.045, dy: -0.03, w: 1.8 });
+    else if (ST.camFx && ST.camFx.kind === 'myturn') ST.camFx = null;
     // 모두가 차례인 사람을 본다(차례인 사람은 테이블을 본다)
     const tc = charOf(a);
     const all = Array.from(ST.chars.values()).concat(ST.dealer ? [ST.dealer] : []);
@@ -1561,12 +1603,15 @@ const stage = {
     if (to && to !== 'pot') {
       // 팟을 가져간다
       const rc = charOf(to);
+      camFx('win', 2200, { push: 0.05, look: rc ? rc.root.position.clone().setY(0.9) : new V3(0, 0.9, 1.0), lookK: 0.22, w: 1.7 });
       const dest = rc ? new V3(rc.root.position.x * 0.62, 0.79, rc.root.position.z * 0.62) : new V3(0, 0.8, 0.75);
       T.group.worldToLocal(dest);
       const moving = T.chipList.slice();
+      // 팟을 손으로 쓸어 오듯: 테이블 위를 낮게 미끄러지고, 먼 칩부터 시간차를 두고 출발한다
       moving.forEach((ch, k) => {
         const p0 = ch.pos.clone(), p1 = dest.clone().add(_v.set((hash(k) - 0.5) * 0.08, 0.0068 * (k % 10), (hash(k + 3) - 0.5) * 0.08));
-        tween(600 + k * 8, t => { const e = easeOut(t); ch.pos.lerpVectors(p0, p1, e); ch.pos.y += Math.sin(Math.PI * t) * 0.12; T.chipsDirty = true; }, null);
+        const far = p0.distanceTo(p1);
+        setTimeout(() => tween(560 + far * 300, t => { const e = ease(t); ch.pos.lerpVectors(p0, p1, e); ch.pos.y += Math.sin(Math.PI * t) * (0.02 + 0.012 * (k % 3)); T.chipsDirty = true; }, () => settleChip(ch, p1)), (1 - Math.min(1, far / 1.2)) * 220 + hash(k * 4.4) * 80);
       });
       setTimeout(() => { T.chipList.length = 0; T.chipsDirty = true; }, 1600 * speedK());
       if (rc) act(rc, 'push', [['push', 400], ['idle', 100]], handPts(rc, 0.12, 0.8, 0.55));
@@ -1579,9 +1624,14 @@ const stage = {
       const ch = addChip(col, src); if (!ch) return;
       const p1 = potPos(T.chipList.length - 1, new V3());
       const p0 = src.clone();
+      // 낱개마다 길이·높이·시간차가 조금씩 다르고, 떨어지면 살짝 튀며 기우뚱한다
+      const dur = 420 * (0.85 + hash(k * 5.1 + amount) * 0.3), arc = 0.06 + hash(k * 2.7 + amount) * 0.05;
       setTimeout(() => {
-        tween(420, t => { const e = easeOut(t); ch.pos.lerpVectors(p0, p1, e); ch.pos.y += Math.sin(Math.PI * t) * 0.09; T.chipsDirty = true; }, () => { if (CL.sound && k === cols.length - 1) CL.sound.chip(); });
-      }, k * 35);
+        tween(dur, t => { const e = 1 - Math.pow(1 - t, 2.2); ch.pos.lerpVectors(p0, p1, e); ch.pos.y += Math.sin(Math.PI * t) * arc; T.chipsDirty = true; }, () => {
+          settleChip(ch, p1);
+          if (CL.sound && (k === cols.length - 1 || (k === 0 && cols.length > 3))) CL.sound.chip();
+        });
+      }, k * 45 + hash(k * 9.3) * 25);
     });
     T.chipsDirty = true;
   },
@@ -1614,6 +1664,7 @@ const stage = {
   // 공개: 테이블 위 카드(쇼다운 등) - 앞에 펼친다
   reveal(a, cards) {
     const c = charOf(a);
+    camFx('showdown', 3200, { push: 0.09, look: new V3(0, 0.78, -0.1), lookK: 0.3, w: 1.6 });
     const base = c ? new V3(c.root.position.x * 0.55, 0.782, c.root.position.z * 0.55) : new V3(0, 0.782, 0.5);
     const from = c ? c.worldHand(false, new V3()) : meWorld(new V3());
     if (c) c.setFan(0);
@@ -1637,6 +1688,7 @@ const stage = {
     return flyCard(deckWorld(new V3()), base, faceDown ? null : card, { keep: 'meld', dur: 340, yaw: toDealer ? 0 : -0.08 }).then(m => { m.userData.bj = { toDealer, idx, handIdx: handIdx || 0 }; return m; });
   },
   bjFlip(card) {
+    camFx('showdown', 2200, { push: 0.05, look: new V3(0, 0.78, 0.2), lookK: 0.25, w: 1.6 });
     const m = ST.tableCards.find(x => x.userData.bj && x.userData.bj.toDealer && x.userData.bj.idx === 1);
     if (!m || !card) return;
     setCardFace(m, card);
@@ -1677,6 +1729,8 @@ const stage = {
   },
   onThink(a, on) { const c = charOf(a); if (!c) return; if (on) act(c, 'think', [['think', 1400]]); },
   // 체크: 테이블을 손가락으로 두 번 톡톡
+  // 올인: 천천히 그 사람 쪽으로 다가간다(긴장)
+  allin(a) { const c = charOf(a); camFx('allin', 2600, { push: 0.07, look: c ? c.root.position.clone().setY(1.0) : null, lookK: 0.2, w: 1.1 }); },
   check(a) { const c = charOf(a); if (c) act(c, 'check', [['nodDown', 300]], handPts(c, -0.08, 0.785, 0.45, true)); },
   onSay(a, text) {
     const c = charOf(a) || (ST.mine && ST.me && a.uid === ST.me.uid ? ST.mine : null);
