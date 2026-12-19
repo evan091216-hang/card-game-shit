@@ -18,21 +18,21 @@ S = {
         wood=((0.16, 0.045, 0.02), (0.07, 0.016, 0.007)), metal=(0.95, 0.72, 0.38), metal_rough=0.3,
         line=(0.85, 0.68, 0.36),
         chips=[(0.92, 0.88, 0.78), (0.42, 0.05, 0.06), (0.05, 0.10, 0.28), (0.05, 0.05, 0.05), (0.80, 0.60, 0.20)],
-        back=(0.38, 0.04, 0.06), light=(1.0, 0.76, 0.52), power=520, spot=1.3, hdri='warm_bar_2k.hdr', hdri_s=0.45,
+        back=(0.38, 0.04, 0.06), light=(1.0, 0.76, 0.52), power=300, spot=1.3, hdri='warm_bar_2k.hdr', hdri_s=0.45,
         led=None, haze=0.0, floor=(0.09, 0.025, 0.02)),
     'vegas': dict(  # 모던 라스베이거스 하이롤러: 짙은 로열블루 펠트, 검은 래커, 샴페인 골드, LED
         felt=(0.012, 0.035, 0.16), rail=(0.012, 0.012, 0.014), rail_rough=0.25,
         wood=((0.018, 0.018, 0.02), (0.008, 0.008, 0.01)), metal=(0.98, 0.86, 0.62), metal_rough=0.18,
         line=(0.95, 0.85, 0.6),
         chips=[(0.95, 0.95, 0.95), (0.85, 0.08, 0.12), (0.06, 0.45, 0.85), (0.08, 0.6, 0.3), (0.05, 0.05, 0.06)],
-        back=(0.04, 0.04, 0.05), light=(1.0, 0.93, 0.85), power=650, spot=1.1, hdri='warm_restaurant_night_2k.hdr', hdri_s=0.6,
+        back=(0.04, 0.04, 0.05), light=(1.0, 0.93, 0.85), power=380, spot=1.1, hdri='warm_restaurant_night_2k.hdr', hdri_s=0.6,
         led=(0.9, 0.55, 0.15), haze=0.0, floor=(0.02, 0.02, 0.03)),
     'noir': dict(  # 느와르 지하 클럽: 옥스블러드 펠트, 검은 가죽, 낡은 구리, 단일 펜던트, 연기
         felt=(0.13, 0.018, 0.02), rail=(0.018, 0.012, 0.010), rail_rough=0.55,
         wood=((0.05, 0.03, 0.018), (0.018, 0.010, 0.006)), metal=(0.80, 0.45, 0.30), metal_rough=0.42,
         line=(0.75, 0.55, 0.35),
         chips=[(0.78, 0.74, 0.64), (0.10, 0.10, 0.10), (0.30, 0.04, 0.04), (0.16, 0.20, 0.14), (0.55, 0.38, 0.18)],
-        back=(0.06, 0.06, 0.07), light=(1.0, 0.70, 0.42), power=700, spot=0.75, hdri='warm_bar_2k.hdr', hdri_s=0.12,
+        back=(0.06, 0.06, 0.07), light=(1.0, 0.70, 0.42), power=420, spot=0.75, hdri='warm_bar_2k.hdr', hdri_s=0.12,
         led=None, haze=0.035, floor=(0.02, 0.016, 0.014)),
 }[STYLE]
 
@@ -66,7 +66,7 @@ def mat(name, color, rough=0.5, metal=0.0, sheen=0.0, coat=0.0, bump=0.0, bump_s
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; b = nt.nodes['Principled BSDF']
     inp(b, 'Base Color', (*color, 1)); inp(b, 'Roughness', rough); inp(b, 'Metallic', metal)
-    if sheen: inp(b, ['Sheen Weight', 'Sheen'], sheen); inp(b, 'Sheen Roughness', 0.6)
+    if sheen: inp(b, ['Sheen Weight', 'Sheen'], sheen); inp(b, 'Sheen Roughness', 0.5); inp(b, 'Sheen Tint', (*[min(1, c * 3 + 0.1) for c in color], 1))
     if coat: inp(b, ['Coat Weight', 'Clearcoat'], coat); inp(b, ['Coat Roughness', 'Clearcoat Roughness'], 0.08)
     if bump:
         tex = nt.nodes.new('ShaderNodeTexNoise'); inp(tex, 'Scale', bump_scale); inp(tex, 'Detail', 8.0)
@@ -109,7 +109,7 @@ def chip_mat(name, base, stripe):
     ln = nt.nodes.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'
     cm = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(sep.outputs['X'], cm.inputs['X']); nt.links.new(sep.outputs['Y'], cm.inputs['Y'])
     nt.links.new(cm.outputs['Vector'], ln.inputs[0])
-    ring = nt.nodes.new('ShaderNodeMath'); ring.operation = 'GREATER_THAN'; ring.inputs[1].default_value = 0.78
+    ring = nt.nodes.new('ShaderNodeMath'); ring.operation = 'GREATER_THAN'; ring.inputs[1].default_value = 0.78 * CH_R
     nt.links.new(ln.outputs['Value'], ring.inputs[0])
     both = nt.nodes.new('ShaderNodeMath'); both.operation = 'MULTIPLY'
     nt.links.new(gt.outputs[0], both.inputs[0]); nt.links.new(ring.outputs[0], both.inputs[1])
@@ -159,7 +159,7 @@ def add(obj, m):
 # ---------- 테이블 ----------
 R, TOP = 0.95, 0.78
 bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=R, depth=0.03, location=(0, 0, TOP - 0.015))
-felt = add(bpy.context.object, mat('felt', S['felt'], rough=0.92, sheen=0.9, bump=0.35, bump_scale=900.0))
+felt = add(bpy.context.object, mat('felt', S['felt'], rough=0.95, sheen=0.25, bump=0.3, bump_scale=900.0))
 for p in felt.data.polygons: p.use_smooth = False
 bpy.ops.mesh.primitive_torus_add(major_radius=R + 0.035, minor_radius=0.065, major_segments=160, minor_segments=32, location=(0, 0, TOP + 0.02))
 rail = add(bpy.context.object, mat('rail', S['rail'], rough=S['rail_rough'], sheen=0.15, bump=0.25, bump_scale=180.0))
@@ -213,7 +213,7 @@ for i in range(5):
 # 앞면 카드에 글자(A, K, 7)
 for i, (t, red) in enumerate([('A', False), ('K', True), ('7', True)]):
     bpy.ops.object.text_add(location=(-0.17 + i * 0.07 - 0.02, 0.2 + 0.022, TOP + 0.0011))
-    tx = bpy.context.object; tx.data.body = t; tx.data.size = 0.024
+    tx = bpy.context.object; tx.data.body = t; tx.data.size = 0.03
     tx.data.materials.append(mat('ink' + t, (0.55, 0.03, 0.04) if red else (0.02, 0.02, 0.02), rough=0.4))
 card(-0.05, -0.47, 0.18); card(0.0, -0.475, -0.08)  # 내 패 두 장(뒷면)
 
@@ -254,8 +254,8 @@ if S['haze']:
 cd = bpy.data.cameras.new('cam'); cd.lens = 35
 cd.dof.use_dof = True; cd.dof.aperture_fstop = 2.8
 cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); sc.camera = cam
-cam.location = (0.0, -1.45, 1.32)
-tgt = Vector((0.0, 0.05, TOP))
+cam.location = (0.0, -1.18, 1.16)
+tgt = Vector((0.0, -0.12, TOP))
 cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
 cd.dof.focus_distance = (Vector((0.03, -0.1, TOP)) - cam.location).length
 
