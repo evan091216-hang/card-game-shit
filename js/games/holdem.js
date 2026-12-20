@@ -49,11 +49,11 @@
     const showMoney = () => T.money(`칩 <b>${U.fmt(seats[0].chips)}</b>`);
 
     let finished = false;
-    // 모든 AI가 파산해 떠나면(정복) 보너스 코인
-    const CONQUER_BONUS = 10000;
+    // 모든 AI가 파산해 떠나면(정복) 보너스 코인: 5명 이상으로 시작한 테이블만, 등급별 차등(사용자 결정)
+    const CONQUER_BONUS = n >= 5 ? [2000, 3000, 5000, 10000][room.tier] || 0 : 0;
     async function finish(conquered) {
       if (finished) return; finished = true; gone = true;
-      if (conquered) CL.addCoins(CONQUER_BONUS);
+      if (conquered && CONQUER_BONUS) CL.addCoins(CONQUER_BONUS);
       if (st && !st.done) seats.forEach((s, i) => { if (!s.human) s.chips = st.P[i].chips + (st.P[i].folded ? 0 : st.P[i].total); });
       CL.addCoins(seats[0].chips);
       seats.forEach(s => { if (!s.human) CL.aiCoins(s.c.id, s.chips); });
@@ -61,7 +61,7 @@
       const delta = seats[0].chips - bought + (conquered ? CONQUER_BONUS : 0);
       if (hands > 0) {
         await CL.ui.result({ game: 'holdem', title: conquered ? '테이블 정복! 모두 떠났어요' : '테이블에서 일어났어요', won: conquered || delta > 0, delta, room,
-          rows: [['플레이한 판', `${hands}판`], ['산 칩', U.fmt(bought)], ['돌려받은 칩', U.fmt(seats[0].chips)]].concat(conquered ? [['정복 보너스', '+' + U.fmt(CONQUER_BONUS)]] : []),
+          rows: [['플레이한 판', `${hands}판`], ['산 칩', U.fmt(bought)], ['돌려받은 칩', U.fmt(seats[0].chips)]].concat(conquered ? [['정복 보너스', CONQUER_BONUS ? '+' + U.fmt(CONQUER_BONUS) : '없음(5명 이상 테이블만)']] : []),
           buttons: [{ label: '로비로', value: 'lobby', primary: true }], xpFocus: { poker: 1.3, observe: 1.2, judge: 1.3 } });
       }
       CL.save();

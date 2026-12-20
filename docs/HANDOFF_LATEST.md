@@ -107,7 +107,7 @@ CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome python3 tests/e2e.py
 
 ## 5.8 홀덤 탈락제·정복 보너스(사용자 결정)
 - 칩을 다 잃은 AI는 떠나고 다른 사람으로 채우지 않는다(removeBusted → T.removeSeat → CL.stage.remove).
-- AI가 모두 떠나면 '테이블 정복': 보너스 10,000코인(CONQUER_BONUS, 테이블 등급·인원 무관). 내가 칩을 잃으면 예전처럼 다시 사거나 일어나기.
+- AI가 모두 떠나면 '테이블 정복': 5명 이상으로 시작한 테이블만 보너스(CONQUER_BONUS) Beginner 2,000 / Amateur 3,000 / Professional 5,000 / Master 10,000. 4명 이하는 정복해도 보너스 없음. 내가 칩을 잃으면 예전처럼 다시 사거나 일어나기.
 
 ## 6. 남은 자잘한 것
 - (해결) 이름표 겹침 → 옆으로 밀고 엇갈리게. 블랙잭 딜러 손 → 테이블 가장자리에 손바닥을 얹음(IK + 아래팔 비틀기).
