@@ -49,19 +49,16 @@
     const showMoney = () => T.money(`칩 <b>${U.fmt(seats[0].chips)}</b>`);
 
     let finished = false;
-    // 모든 AI가 파산해 떠나면(정복) 보너스 코인: 5명 이상으로 시작한 테이블만, 등급별 차등(사용자 결정)
-    const CONQUER_BONUS = n >= 5 ? [2000, 3000, 5000, 10000][room.tier] || 0 : 0;
-    async function finish(conquered) {
+    async function finish() {
       if (finished) return; finished = true; gone = true;
-      if (conquered && CONQUER_BONUS) CL.addCoins(CONQUER_BONUS);
       if (st && !st.done) seats.forEach((s, i) => { if (!s.human) s.chips = st.P[i].chips + (st.P[i].folded ? 0 : st.P[i].total); });
       CL.addCoins(seats[0].chips);
       seats.forEach(s => { if (!s.human) CL.aiCoins(s.c.id, s.chips); });
       CL.saveHumanStamina(human);
-      const delta = seats[0].chips - bought + (conquered ? CONQUER_BONUS : 0);
+      const delta = seats[0].chips - bought;
       if (hands > 0) {
-        await CL.ui.result({ game: 'holdem', title: conquered ? '테이블 정복! 모두 떠났어요' : '테이블에서 일어났어요', won: conquered || delta > 0, delta, room,
-          rows: [['플레이한 판', `${hands}판`], ['산 칩', U.fmt(bought)], ['돌려받은 칩', U.fmt(seats[0].chips)]].concat(conquered ? [['정복 보너스', CONQUER_BONUS ? '+' + U.fmt(CONQUER_BONUS) : '없음(5명 이상 테이블만)']] : []),
+        await CL.ui.result({ game: 'holdem', title: '테이블에서 일어났어요', won: delta > 0, delta, room,
+          rows: [['플레이한 판', `${hands}판`], ['산 칩', U.fmt(bought)], ['돌려받은 칩', U.fmt(seats[0].chips)]],
           buttons: [{ label: '로비로', value: 'lobby', primary: true }], xpFocus: { poker: 1.3, observe: 1.2, judge: 1.3 } });
       }
       CL.save();
@@ -244,15 +241,24 @@
     }
 
     // 칩이 떨어진 AI는 떠나고 새 AI가 앉는다
-    // 칩을 다 잃은 AI는 테이블을 떠난다(다른 사람으로 채우지 않음). 다 떠나면 내가 테이블 정복
-    function removeBusted() {
+    // 칩을 다 잃은 AI는 떠나고 다른 사람이 앉는다
+    async function replaceBusted() {
+      const jobs = [];
       seats.forEach((s, i) => {
-        if (s.human || s.left || s.chips > 0) return;
-        s.left = true;
-        T.log(`${s.actor.nick}이(가) 칩을 다 잃고 떠났어요.`);
-        T.removeSeat(s.actor);
+        if (s.human || s.chips > 0) return;
+        const ex = seats.filter(x => !x.human).map(x => x.c.id);
+        const c = CL.pickOpponents(room, 1, ex)[0];
+        const a = CL.makeAIActor(c);
+        const old = s.actor;
+        T.replaceSeat(old, a);
+        jobs.push(T.seatReady);
+        opps[opps.indexOf(old)] = a;
+        T.log(`${old.nick}이(가) 칩을 다 잃고 떠났어요. ${a.nick}이(가) 앉았어요.`);
+        Object.assign(s, { actor: a, c, chips: aiBuy(c) });
+        models.set(i, H.newModel());
+        T.focus(a);
       });
-      return seats.every(s => s.human || s.left);
+      await Promise.all(jobs); // 새 사람의 3D 모습이 나올 때까지(최대 몇 초) 기다렸다가 판을 시작한다
     }
 
     // ---------- 진행 ----------
@@ -260,7 +266,7 @@
     T.log('곧 첫 판을 시작해요.');
     await U.sleep(700);
     while (!gone) {
-      if (removeBusted()) { await U.sleep(700); await finish(true); return CL.ui.lobby(); }
+      await replaceBusted();
       if (seats[0].chips <= 0) {
         const can = CL.coins() >= R.min;
         const r = await CL.ui.modal('<h2>칩을 다 잃었어요</h2><p>칩을 다시 사거나 일어날 수 있어요.</p>',

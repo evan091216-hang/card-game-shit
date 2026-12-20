@@ -93,21 +93,13 @@
       if (three && (a ? a.uid : 0) !== lastTurn) { lastTurn = a ? a.uid : 0; CL.stage.turn(a); }
       showTrust();
     }
-    let lastTurn = -1;
+    let lastTurn = -1, seatReady = Promise.resolve();
     // 상대가 바뀌면(홀덤에서 칩을 다 잃고 떠남) 3D 자리도 바꾼다
     function replaceSeat(oldA, newA) {
       const el = seats.get(oldA.uid), nel = CL.Psych.seatEl(newA, sopt());
       if (el) el.replaceWith(nel); seats.delete(oldA.uid); seats.set(newA.uid, nel);
-      if (three) CL.stage.replace(oldA, newA, nel);
+      seatReady = three ? CL.stage.replace(oldA, newA, nel) : Promise.resolve();
       return nel;
-    }
-    // 좌석을 없앤다(홀덤 파산). 관찰 중이던 사람이면 남은 사람으로 바꾼다
-    function removeSeat(a) {
-      const el = seats.get(a.uid); seats.delete(a.uid);
-      if (three) CL.stage.remove(a);
-      if (el) { el.classList.add('leaving'); setTimeout(() => el.remove(), 450); }
-      if (o.opps) { const k = o.opps.indexOf(a); if (k >= 0) o.opps.splice(k, 1); }
-      if (focused === a) focus((o.opps || []).find(x => seats.has(x.uid)) || null);
     }
     function setOut(a, out) { const el = seats.get(a.uid); if (el) el.classList.toggle('out', !!out); }
     function money(html) { els.money.innerHTML = html; }
@@ -166,7 +158,7 @@
       bj: (d, hide, hands) => st() && st().bj(d, hide, hands),
       clear: () => st() && st().clearTable(),
     };
-    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions, fx, replaceSeat, removeSeat, three };
+    return { els, seats, focus, log, setInfo, setTurn, setOut, money, ask, clearActions, fx, replaceSeat, three, get seatReady() { return seatReady; } };
   }
 
   function helpHTML(key) {

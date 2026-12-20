@@ -1536,19 +1536,21 @@ const stage = {
   // 개발용: 카메라를 원하는 곳에 둔다(자동 배치는 다음 relayout 때 돌아온다)
   _peek(p, t) { ST.camPosT.fromArray(p); ST.camTgtT.fromArray(t); camera.position.fromArray(p); },
   relayout() { if (ST.mode === 'game') { ST.stageFrac = layoutFrac(); fitGameCamera(); } },
+  // 자리 바꾸기(홀덤에서 칩을 다 잃은 사람이 떠나고 새 사람이 앉음). 새 사람의 실사 모델이 아직 없으면 받을 때까지(최대 6초) 기다렸다가 앉힌다:
+  // 예전에는 모델이 오기 전에 빈 자리·이상한 모습으로 앉았다. 끝나면 풀리는 Promise를 돌려준다
   replace(oldA, newA, el) {
-    const c = ST.chars.get(oldA.uid); if (!c) return;
+    const c = ST.chars.get(oldA.uid); if (!c) return Promise.resolve();
     const seat = c.seat; disposeChar(c); ST.chars.delete(oldA.uid); ST.labels.delete(oldA.uid);
-    const n = makeChar(newA); placeChar(n, seat.x, seat.z); n.seat = seat; scene.add(n.root); ST.chars.set(newA.uid, n);
-    if (el) ST.labels.set(newA.uid, el);
-    n.root.scale.setScalar(0.01); tween(500, k => n.root.scale.setScalar(easeOut(k)));
-  },
-  // 자리에서 사라지기(홀덤 파산): 작아지며 사라진 뒤 정리
-  remove(a) {
-    const c = ST.chars.get(a.uid); if (!c) return;
-    ST.chars.delete(a.uid); ST.labels.delete(a.uid);
-    if (ST.focus === a) ST.focus = null;
-    tween(450, k => c.root.scale.setScalar(Math.max(0.001, 1 - k * k)), () => { disposeChar(c); renderer.shadowMap.needsUpdate = true; });
+    const sit = () => {
+      if (ST.labels.has(newA.uid) || ST.chars.has(newA.uid) || ST.mode !== 'game') return; // 그 사이 테이블이 바뀜
+      const n = makeChar(newA); placeChar(n, seat.x, seat.z); n.seat = seat; scene.add(n.root); ST.chars.set(newA.uid, n);
+      if (el) ST.labels.set(newA.uid, el);
+      n.root.scale.setScalar(0.01); tween(500, k => { const m = ST.chars.get(newA.uid); if (m) m.root.scale.setScalar(easeOut(k)); });
+      renderer.shadowMap.needsUpdate = true;
+    };
+    const name = Real.modelFor(newA.char);
+    if (!REAL_ON || Real.ready(name) || realFail.has(name)) { sit(); return Promise.resolve(); }
+    return Promise.race([Real.load(name), new Promise(r => setTimeout(r, 6000))]).then(sit, () => { realFail.add(name); sit(); });
   },
   focus(a) { ST.focus = a || null; },
   // 화면 좌표(clientX/Y)에 있는 사람의 uid. 머리~가슴 영역을 화면에 투영해 가장 가까운 사람을 고른다
