@@ -82,7 +82,7 @@
 .hof .seg { max-width: 520px; }
 
 /* ---------- 경기장(스타디움 테이블) ---------- */
-.table-screen.tourney .tbar { margin-top: 34px; }
+.table-screen.tourney .t-title { visibility: hidden; } /* TV 띠가 대회 이름을 대신 보여 준다 */
 .hd-bounty { display: inline-block; margin-left: 4px; font-size: 11px; color: #ffd36b; }
 
 /* ---------- 연출 층 공용 ---------- */
@@ -123,7 +123,7 @@
 /* TV 중계 그래픽 */
 .tvhud { pointer-events: none; opacity: 1; z-index: 40; }
 .tvhud[hidden] { display: none; }
-.tv-top { position: absolute; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 0; align-items: stretch; font-size: 12px; white-space: nowrap;
+.tv-top { position: absolute; top: max(6px, env(safe-area-inset-top)); left: calc(var(--colw, 56vw) / 2); transform: translateX(-50%); max-width: calc(var(--colw, 56vw) - 16px); overflow: hidden; display: flex; gap: 0; align-items: stretch; font-size: 12px; white-space: nowrap;
   background: linear-gradient(180deg, color-mix(in srgb, var(--tbg) 85%, #fff 8%), var(--tbg)); color: var(--tink); border: 1px solid color-mix(in srgb, var(--t1) 60%, transparent); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
 .tv-top > * { padding: 5px 10px; border-left: 1px solid rgba(255,255,255,.1); }
 .tv-brand { background: var(--t1); color: var(--tbg); font-family: var(--tfont); letter-spacing: .08em; border-left: 0 !important; }
@@ -136,12 +136,11 @@
   transform: translateX(-120%); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
 .tv-l3.on { transform: none; }
 .tv-l3 b { font-family: var(--tfont); font-size: 18px; color: var(--t1); letter-spacing: .06em; margin-right: 10px; }
-.tv-tick { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; overflow: hidden; background: rgba(4,5,8,.82); border-top: 1px solid color-mix(in srgb, var(--t1) 50%, transparent); font-size: 12px; line-height: 22px; color: var(--tink); }
+.tv-tick { position: absolute; left: 0; width: var(--colw, 56vw); bottom: 0; height: 22px; overflow: hidden; background: rgba(4,5,8,.82); border-top: 1px solid color-mix(in srgb, var(--t1) 50%, transparent); font-size: 12px; line-height: 22px; color: var(--tink); }
 .tv-tick-in { display: inline-block; white-space: nowrap; padding-left: 100%; animation: tick 30s linear infinite; }
 .tv-tick-in span { margin: 0 6px; } .tv-tick-in i { color: var(--t1); font-style: normal; font-size: 9px; }
 .tv-tick-in b { color: var(--t1); }
 @keyframes tick { from { transform: translateX(0); } to { transform: translateX(-100%); } }
-body:has(.tvhud:not([hidden])) .table-screen .hand, body:has(.tvhud:not([hidden])) .table-screen .actions { margin-bottom: 22px; }
 
 /* 탈락 카드·전환 카드 */
 .elim, .tcard { display: grid; place-items: center; background: rgba(0,0,0,.35); }
@@ -196,10 +195,12 @@ body.tfx-bubble .table-screen::after { content: ""; position: fixed; inset: 0; p
   .tl-head h2 { font-size: 18px; }
   .tour-card { min-height: 78px; padding: 8px 10px; }
   .tc-name { font-size: 20px; }
-  .tv-side { top: 64px; } .tv-side > div { min-width: 74px; padding: 2px 6px; } .tv-side b { font-size: 12px; }
+  .tv-top { top: 52px; } .tv-tick { display: none; }
+  .tv-side { top: 98px; } .tv-side > div { min-width: 74px; padding: 2px 6px; } .tv-side b { font-size: 12px; }
   .wr-count b { font-size: 44px; }
   .tr-place { font-size: 44px; }
   .ft-p { width: 116px; padding: 6px; } .ft-face { width: 52px; height: 52px; }
   .arr-cap { bottom: 13vh; }
 }
 html.reduced .tfx, html.reduced .tfx * { transition: none !important; animation: none !important; }
+.fan.top { margin: 0 0 8px; }

@@ -1,4 +1,4 @@
-# 카드 라운지 인수인계 (최신, 2026-12-19)
+# 카드 라운지 인수인계 (최신, 2026-12-21)
 
 새 대화에서 이 문서부터 읽는다. `docs/HANDOFF.md`(12-17)는 훌라 이전 내용이라 오래됐다. 규칙·사용자 성향은 `CLAUDE.md`.
 
@@ -104,6 +104,28 @@ CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome python3 tests/e2e.py
 ## 5.7 홀덤 레이즈 금액 직접 입력
 - 사람: 레이즈 버튼 대신 금액 칸(T.ask의 b.amount) + 아래에 '최소 ~ 최대' 범위. 범위 밖이면 빨간 테두리, 누르면 범위 안으로 맞춤. 처음 값은 팟 절반쯤.
 - AI: decide의 sizeTo가 고정 비율 대신 ±18% 흔들림(공격성 반영), 스몰 블라인드 단위. holdem.js 1500판 전 141.7/36.9/2.0/25.0 → 후 134.6/32.6/5.2/34.9 bb/100(등급 순서 유지, 오차 범위).
+
+## 5.8 글로벌 투어 대회 모드 (2026-12-21, 브랜치 `claude/global-tour`, main 미반영)
+지시서 원문: `docs/claude-code-tournament-brief.md`, 캐릭터 규격: `docs/3d-character-spec.md`.
+
+| 파일 | 역할 |
+|---|---|
+| `js/tour-data.js` | 투어 4개·도시 13곳·이벤트·정거장(시즌 주차)·블라인드표·상금표·시즌 달력(한국 시간, 1·4·7·10월 첫 월요일, 13주)·포인트. 새 투어·도시는 이 파일만 |
+| `js/tourney-engine.js` | 순수 함수 대회 엔진(참가자 뽑기·자리·테이블 합치기·탈락·상금·바운티·미스터리·위성·재참가·다른 테이블 빠른 계산). 상태는 JSON 그대로 저장/복원 |
+| `js/tourney.js` | 화면: 지구본 로비 → 투어 → 도시 → 이벤트 → 등록·대기실(10초) → 경기장 → 결과·시상 → 명예의 전당(트로피·시즌 순위·우승자) |
+| `js/tourney-fx.js` | 연출: 도착(켄 번스·시차·자막·Web Audio 환경음), 대회장 입장, TV 띠·사이드·로어서드·티커, 탈락 카드, 레벨·데이 카드, 버블(어둡게·심장 소리), 파이널 소개, 시상식(꽃가루·트로피·카운트업). 건너뛰기·두 번째부터 짧게·움직임 줄이기 |
+| `js/globe3d.js` | 지구본(ES 모듈, 대회 모드 들어올 때 `import()`): 낮밤 셰이더·대기·도시 표시·경로 호·회전/관성/핀치/휠/탭. 2D는 평면 지도 |
+| `css/tour.css` | 투어별 색·글꼴([data-tour]), 화면·연출 스타일 |
+| `js/games/holdem.js` | `makeRunner(env)`로 한 테이블 진행을 캐시 게임과 대회가 같이 씀. 올인 런아웃(손패 공개, 플랍→턴→리버 3초/3.5초, 단계마다 승률) |
+| `js/games/holdem-engine.js` | BB 앤티(dead), `runoutEquity`, `decideTourney`(10BB 이하 푸시/폴드, 버블 ICM 비슷한 판단). 기존 `decide`는 그대로 |
+| `js/stage3d.js` | 스타디움 테이블(`shape:'stadium'`), 딜러 동작(딜·보드·팟·버튼), 대회장/파이널 GLB 불러오기(`env`), 순위 스크린(`envScreen`), `tension`, `enter`, `hooks`, `_internals` |
+| `tools/blender/env_*.py` | 대회장 홀·파이널 무대·지구본 받침. 라이트맵 굽기(Cycles CPU) → `assets/env/*.glb`, 구운 PNG는 `assets_src/env/` |
+
+- 저장: `state.tour`(시즌 포인트 pts/aiPts, 트로피, 기록, 지난 대회 결과 results, 참가권 tickets, 본 연출 seen), `state.tourney`(진행 중 대회 = 엔진 상태 그대로). `CL1.` 코드 그대로 호환(필드 추가만).
+- 경제: 등록 때 참가비+수수료 10%(수수료는 사라짐). AI는 자기 코인으로 내고, 모자라면 '후원 출전'(하우스가 냄). 끝나면 상금·바운티·봉투를 코인으로. 위성 입상은 참가권. 지난 대회(AI끼리) 결과는 기록·포인트만 남기고 코인은 안 움직인다(수수료로 AI 코인이 마르지 않게).
+- Blender 다시 굽기: `blender -b --python tools/blender/env_tourney_hall.py -- 96 1024`(PC에서 약 1시간 30분). 내보내기만 다시: 끝에 `reuse`(구운 PNG 재사용, 4분). `preview`는 확인 렌더만.
+- 테스트: `node tests/tourney.js [대회수]`(상금 합·칩 보존·정수 칩·테이블 균형·순위·바운티·위성·이어 하기 복원·길이). e2e.py에 투어 흐름 추가(2D, 844×390, 1366×768).
+- 남은 것: GPT 아트(도시 사진 → `assets/tour/city_<id>.jpg` 후 `tour-data.js` ART.city에 id 추가), 오마하·숏덱(트리톤 PLO/숏덱은 '준비 중'), 공식 HDRI 미사용(라이트맵은 실내 조명만).
 
 ## 6. 남은 자잘한 것
 - (해결) 이름표 겹침 → 옆으로 밀고 엇갈리게. 블랙잭 딜러 손 → 테이블 가장자리에 손바닥을 얹음(IK + 아래팔 비틀기).

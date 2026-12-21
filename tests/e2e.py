@@ -2,6 +2,7 @@
 1) 2D 모드(?2d): 원카드·훌라·블랙잭·슬롯·랭킹·통계
 2) 3D 엔진을 못 불러올 때 오류 화면 → 2D로 계속
 3) 3D 모드: 로비, 원카드·홀덤·블랙잭·훌라 테이블, 성능 수치
+4) 글로벌 투어(2D·3D, 가로 844×390·1366×768): 지구본 로비·도시·등록·경기장·나가기·이어 하기
 Three.js는 CDN 대신 tests/.three(없으면 npm 레지스트리에서 0.180.0을 받아 둠)에서 공급한다.
 """
 import asyncio, time, os, pathlib, threading, functools, json, tarfile, io, urllib.request
@@ -206,6 +207,50 @@ async def flow_3d(b, url, errs):
     await pg.close()
 
 
+async def flow_tour(b, url, errs, size, tag, three=True):
+    """글로벌 투어: 지구본 로비 → 투어 → 도시(도착 연출) → 이벤트 → 등록·대기실 → 경기장 몇 판 → 나가기(저장) → 이어 하기"""
+    pg = await b.new_page(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=1)
+    watch(pg, errs, tag)
+    await offline(pg)
+    if three: await route_three(pg)
+    await pg.goto(url + ('' if three else '?2d'))
+    if three: await pg.wait_for_function('window.CL && CL.stage && CL.stage.active', timeout=60000)
+    else: await pg.wait_for_selector('#startBtn')
+    await start_player(pg)
+    await pg.evaluate('CL.state.settings.speed=0.2; CL.state.player.coins=500000; CL.save()')
+    await pg.click('.game-card[data-g=tour]'); await pg.wait_for_timeout(3500)
+    await pg.screenshot(path=OUT + '40_tour_lobby_%s.png' % tag.strip('[]'))
+    live = await pg.evaluate('(()=>{const s=CL.tourData.seasonOf(); const st=CL.tourData.STOPS.find(x=>CL.tourData.stopState(x,s)==="live"); return st && st.id})()')
+    tour = await pg.evaluate('(id=>id ? CL.tourData.STOPS.find(x=>x.id===id).tour : "wsop")', live)
+    await pg.click('.tour-card[data-t=%s]' % tour); await pg.wait_for_timeout(1500)
+    await pg.screenshot(path=OUT + '41_tour_page_%s.png' % tag.strip('[]'))
+    if not live: await pg.close(); return
+    await pg.click('.stop-row[data-s=%s]' % live); await pg.wait_for_timeout(2500)
+    await pg.screenshot(path=OUT + '42_tour_arrival_%s.png' % tag.strip('[]'))
+    await pg.click('.tfx.arrival'); await pg.wait_for_timeout(2500)
+    await pg.screenshot(path=OUT + '43_tour_city_%s.png' % tag.strip('[]'))
+    await pg.click('.ev-row.open >> nth=0'); await pg.wait_for_timeout(800)
+    await pg.click('#reg'); await pg.wait_for_timeout(500)
+    await pg.click('.modal-btns .primary'); await pg.wait_for_timeout(1500)
+    await pg.screenshot(path=OUT + '44_tour_wait_%s.png' % tag.strip('[]'))
+    await pg.click('#wrGo'); await pg.wait_for_timeout(2500)
+    await pg.screenshot(path=OUT + '45_tour_hall_%s.png' % tag.strip('[]'))
+    for i in range(40):
+        await pg.wait_for_timeout(500)
+        if await pg.query_selector('.modal-back'): await pg.click('.modal-btns button.primary >> nth=0')
+        bt = await pg.query_selector('#tActions button')
+        if bt: await pg.click('#tActions button >> nth=0')
+    await pg.screenshot(path=OUT + '46_tour_arena_%s.png' % tag.strip('[]'))
+    await pg.click('#tLeave'); await pg.wait_for_timeout(400)
+    await pg.click('.modal-btns button:has-text("나가기")'); await pg.wait_for_timeout(2500)
+    await pg.click('#tlResume'); await pg.wait_for_timeout(6000)
+    ok = await pg.evaluate('!!document.querySelector(".table-screen.tourney")')
+    if not ok: errs.append(tag + ' 이어 하기 실패')
+    await pg.evaluate('CL.tourney._dbg.hallOfFame("rank")'); await pg.wait_for_timeout(600)
+    await pg.screenshot(path=OUT + '47_tour_rank_%s.png' % tag.strip('[]'))
+    await pg.close()
+
+
 async def main():
     url = serve()
     async with async_playwright() as p:
@@ -214,7 +259,11 @@ async def main():
         errs = []
         await flow_2d(b, url, errs)
         await flow_boot_error(b, url, errs)
-        if get_three(): await flow_3d(b, url, errs)
+        await flow_tour(b, url, errs, (844, 390), '[TOUR2D]', three=False)
+        if get_three():
+            await flow_3d(b, url, errs)
+            await flow_tour(b, url, errs, (844, 390), '[TOUR844]')
+            await flow_tour(b, url, errs, (1366, 768), '[TOUR1366]')
         await b.close()
     print('\n'.join(errs) or 'no errors')
     if errs: raise SystemExit(1)

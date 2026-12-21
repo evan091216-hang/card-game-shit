@@ -165,5 +165,8 @@
     return Math.round(base * Math.pow(1 / place, 0.7) * (ev.points || 1));
   }
 
-  CL.tourData = { TOURS, TOUR_ORDER, CITIES, EV, STOPS, ROTATE, FORMAT_KO, BB, level, handsPerLevel, paidCount, payouts, seasonOf, stopWhen, stopState, eventOpen, fmtDate, fmtRange, dayKey, formatOf, points, WEEK, DAY };
+  // 사진·그림이 준비된 도시(assets/tour/city_<id>.jpg). GPT 아트가 assets/raw/에서 다듬어져 들어오면 여기에 id를 넣는다(없는 파일을 요청하지 않게)
+  const ART = { city: [] };
+
+  CL.tourData = { ART, TOURS, TOUR_ORDER, CITIES, EV, STOPS, ROTATE, FORMAT_KO, BB, level, handsPerLevel, paidCount, payouts, seasonOf, stopWhen, stopState, eventOpen, fmtDate, fmtRange, dayKey, formatOf, points, WEEK, DAY };
 })();

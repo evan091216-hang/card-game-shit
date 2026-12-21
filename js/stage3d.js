@@ -1019,6 +1019,8 @@ function prepEnv(root, tour) {
   root.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material, name = (m && m.name) || '';
+    // glTF UV는 위아래가 캔버스 텍스처(flipY)와 반대라 뒤집어 준다
+    if (/banner|screen/.test(name) && o.geometry.attributes.uv && !o.userData.uvFlip) { const uv = o.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - uv.getY(k)); uv.needsUpdate = true; o.userData.uvFlip = 1; }
     if (/^baked/.test(name)) { o.material = new THREE.MeshBasicMaterial({ map: m.map, fog: true }); if (m.map) m.map.colorSpace = THREE.SRGBColorSpace; }
     else if (/banner/.test(name)) { o.material = new THREE.MeshBasicMaterial({ map: ENV.bannerTex, fog: true, side: THREE.DoubleSide }); }
     else if (/screen/.test(name)) { o.material = new THREE.MeshBasicMaterial({ map: ENV.screenTex, toneMapped: false }); }

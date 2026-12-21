@@ -136,11 +136,11 @@
     };
     const me = seasonRank(season).find(x => x.me);
     const panel = `<header class="tl-head"><button class="btn sm" id="tlBack">로비</button><div><small>${season.label} · ${season.week}주차</small><h2>글로벌 투어</h2></div><span class="coins">${U.fmt(CL.coins())}</span></header>
+      <p class="fine fan top">${FAN}</p>
       ${live ? `<button class="btn primary wide" id="tlResume">진행 중인 대회 이어 하기 · ${esc(D().EV[live.evId].name)}</button>` : ''}
       <div class="tour-cards">${D().TOUR_ORDER.map(card).join('')}</div>
       <div class="tl-row"><span>시즌 포인트 <b>${U.fmt(me.pts)}</b> · ${me.rank}위</span><span>트로피 <b>${t.trophies.length}</b></span></div>
-      <div class="tl-btns"><button class="btn" id="tlHof">명예의 전당</button><button class="btn" id="tlRank">시즌 순위</button></div>
-      <p class="fine fan">${FAN}</p>`;
+      <div class="tl-btns"><button class="btn" id="tlHof">명예의 전당</button><button class="btn" id="tlRank">시즌 순위</button></div>`;
     await globeScreen('tour-lobby', panel);
     if (!$('#tlBack')) return;
     $('#tlBack').onclick = () => { CL.sound.click(); leaveGlobe(); CL.ui.lobby(); };

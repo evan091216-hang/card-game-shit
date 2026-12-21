@@ -138,7 +138,7 @@
     el.dataset.tour = tour.id;
     el.style.setProperty('--dur', ms + 'ms');
     el.innerHTML = `<div class="arr-bg" style="background:linear-gradient(180deg,${sky[0]} 0%,${sky[1]} 55%,${sky[2]} 100%)"></div>
-      <img class="arr-photo" alt="" src="${cityImg(city.id)}" onerror="this.remove()">
+      ${(D_.ART && D_.ART.city.includes(city.id)) ? `<img class="arr-photo" alt="" src="${cityImg(city.id)}" onerror="this.remove()">` : ''}
       <div class="arr-l l3">${skyline(city.id, 0, 'rgba(10,12,24,.55)')}</div>
       <div class="arr-l l2">${skyline(city.id, 1, 'rgba(8,9,18,.8)')}</div>
       <div class="arr-l l1">${skyline(city.id, 2, '#05060c')}</div>
@@ -181,7 +181,12 @@
   function hudShow(on, tour) { const h = hudEl(); h.hidden = !on; if (tour) h.dataset.tour = tour; if (!on) { stopAmb(); document.body.classList.remove('tfx-bubble'); } }
   function hudRemove() { if (hud) { hud.remove(); hud = null; } stopAmb(); document.body.classList.remove('tfx-bubble'); }
   // 위쪽 띠: 대회 이름 · 레벨 · 블라인드 · 남은 인원
-  function hudTop(html) { hudEl().querySelector('.tv-top').innerHTML = html; }
+  function hudTop(html) {
+    const h = hudEl(); h.querySelector('.tv-top').innerHTML = html;
+    // TV 띠는 3D 쪽(왼쪽 칸)에만: 오른쪽 판·버튼 칸이 시작하는 곳까지
+    const c = document.getElementById('tCenter'), r = c && c.getBoundingClientRect();
+    h.style.setProperty('--colw', (r && r.left > 100 && r.left < innerWidth - 50 ? r.left : innerWidth) + 'px');
+  }
   function hudSide(html) { hudEl().querySelector('.tv-side').innerHTML = html; }
   // 칩 리더 티커
   function ticker(items) {
