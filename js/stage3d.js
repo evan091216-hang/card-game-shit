@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as Real from './realchar.js';
 
 const CL = window.CL;
@@ -749,19 +750,20 @@ function backMat() {
 // ================= 방(라운지) =================
 const world = { tables: [], lamps: [], slots: null, bokeh: null };
 function buildRoom() {
+  world.group = new THREE.Group(); scene.add(world.group);
   scene.background = new THREE.Color('#07060a');
   scene.fog = new THREE.FogExp2('#07060a', 0.055);
   // 바닥
   const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 48), new THREE.MeshStandardMaterial({ map: carpetTex(), roughness: 1, color: '#ffffff' }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; world.group.add(floor);
   // 벽: 나무 판넬 + 금색 띠
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 5.5, 48, 1, true), new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.6, side: THREE.BackSide, color: '#9a8a80' }));
-  wall.position.y = 2.75; scene.add(wall);
-  const ceil = new THREE.Mesh(new THREE.CircleGeometry(11, 32), mat('#0b0a0e', { roughness: 1 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = 5.4; scene.add(ceil);
+  wall.position.y = 2.75; world.group.add(wall);
+  const ceil = new THREE.Mesh(new THREE.CircleGeometry(11, 32), mat('#0b0a0e', { roughness: 1 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = 5.4; world.group.add(ceil);
   // 벽등(빛나는 판): 하나의 InstancedMesh
   const sconce = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.25, 0.6), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf8a').multiplyScalar(3.2) }), 16);
   for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; _v.set(Math.cos(a) * 10.9, 2.4, Math.sin(a) * 10.9); _m.lookAt(_v, new V3(0, 2.4, 0), new V3(0, 1, 0)); _m.setPosition(_v); sconce.setMatrixAt(k, _m); }
-  scene.add(sconce);
+  world.group.add(sconce);
   // 슬롯머신 줄(배경): 몸통과 화면 각각 InstancedMesh
   const nS = 14;
   const slotBody = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.6, 0.6), mat('#1a1418', { roughness: 0.4, metalness: 0.5 }), nS);
@@ -782,17 +784,17 @@ function buildRoom() {
     slotScr.setColorAt(k, _c.setHSL(0.08 + hash(k) * 0.9, 0.7, 0.5).multiplyScalar(1.6));
     slotTop.setColorAt(k, _c.setHSL(0.1 + hash(k + 9) * 0.1, 0.9, 0.55).multiplyScalar(2.4));
   }
-  scene.add(slotBody, slotScr, slotTop);
+  world.group.add(slotBody, slotScr, slotTop);
   world.slots = slotScr;
   // 바 카운터와 술병 선반
   const bar = new THREE.Mesh(new THREE.BoxGeometry(5, 1.1, 0.7), new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.4, color: '#c8b0a0' }));
-  bar.position.set(0, 0.55, -9.2); scene.add(bar);
-  const barTop = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.06, 0.8), GOLD()); barTop.position.set(0, 1.12, -9.2); scene.add(barTop);
+  bar.position.set(0, 0.55, -9.2); world.group.add(bar);
+  const barTop = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.06, 0.8), GOLD()); barTop.position.set(0, 1.12, -9.2); world.group.add(barTop);
   const nb = 36, bottles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.05, 0.32, 10), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.1, metalness: 0.2, emissive: '#000000' }), nb);
   for (let k = 0; k < nb; k++) { const row = Math.floor(k / 12); _m.makeTranslation(-2.2 + (k % 12) * 0.4, 1.7 + row * 0.55, -10.4); bottles.setMatrixAt(k, _m); bottles.setColorAt(k, _c.setHSL(hash(k * 3) * 0.15 + (k % 3 ? 0.02 : 0.3), 0.7, 0.35)); }
-  scene.add(bottles);
+  world.group.add(bottles);
   const shelfGlow = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff9f45').multiplyScalar(0.5) }));
-  shelfGlow.position.set(0, 2.2, -10.55); scene.add(shelfGlow);
+  shelfGlow.position.set(0, 2.2, -10.55); world.group.add(shelfGlow);
   // 다른 테이블들(분위기)
   // 장식 테이블 4개(의자·전등 포함)는 재질별로 한 메시로 합친다
   const decor = new THREE.Group();
@@ -801,7 +803,7 @@ function buildRoom() {
     const l = makeLamp(false); l.position.set(x, 0, z); decor.add(l);
     for (let k = 0; k < 4; k++) { const c = makeChair(); const a = k / 4 * TAU + 0.4; c.position.set(x + Math.sin(a) * 1.25, 0, z + Math.cos(a) * 1.25); c.rotation.y = a + Math.PI; decor.add(c); }
   }
-  scene.add(mergeByMaterial(decor));
+  world.group.add(mergeByMaterial(decor));
   // 떠다니는 빛망울(보케)
   const nB = 70, pos = new Float32Array(nB * 3), col = new Float32Array(nB * 3);
   for (let k = 0; k < nB; k++) {
@@ -811,7 +813,7 @@ function buildRoom() {
   }
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   world.bokeh = new THREE.Points(bg, new THREE.PointsMaterial({ size: 0.35, map: bokehSprite(), vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
-  scene.add(world.bokeh);
+  world.group.add(world.bokeh);
 }
 
 // 정지한 물체 묶음을 재질별로 합친다(그리기 호출 줄이기)
@@ -860,6 +862,112 @@ function makeTable(shape, tier) {
   apron.position.y = H - 0.05; g.add(apron); g.userData.apron = apron.material;
   return g;
 }
+// ---------- 대회용 스타디움 테이블: 긴 사각형 양쪽에 반원(실제 대회 테이블 약 2.7×1.3m 비율) ----------
+// 긴 축 = X, 딜러는 -Z 긴 변 가운데(내 자리 맞은편), 나는 +Z 가운데
+const STAD = { L: 2.4, W: 1.2, H: 0.76 };
+// 둘레 위의 점: s = 0..1(+Z 가운데에서 시작해 시계 반대), inset만큼 안쪽, out만큼 바깥
+class StadiumCurve extends THREE.Curve {
+  constructor(L, W, y, off) { super(); this.L = L; this.W = W; this.y = y; this.off = off || 0; }
+  getPoint(s, out = new V3()) {
+    const r = this.W / 2 + this.off, hx = this.L / 2 - this.W / 2;
+    const P = 4 * hx + TAU * r;
+    let d = ((s % 1) + 1) % 1 * P;
+    // 앞 긴 변 가운데(+Z)에서 +X 쪽으로
+    if (d < hx) return out.set(d, this.y, r);
+    d -= hx;
+    if (d < Math.PI * r) { const a = Math.PI / 2 - d / r; return out.set(hx + Math.cos(a) * r, this.y, Math.sin(a) * r); }
+    d -= Math.PI * r;
+    if (d < 2 * hx) return out.set(hx - d, this.y, -r);
+    d -= 2 * hx;
+    if (d < Math.PI * r) { const a = -Math.PI / 2 - d / r; return out.set(-hx + Math.cos(a) * r, this.y, Math.sin(a) * r); }
+    d -= Math.PI * r;
+    return out.set(-hx + d, this.y, r);
+  }
+}
+function stadiumShape(L, W, inset) {
+  const r = W / 2 - inset, hx = L / 2 - W / 2, s = new THREE.Shape();
+  s.moveTo(-hx, -r); s.lineTo(hx, -r); s.absarc(hx, 0, r, -Math.PI / 2, Math.PI / 2, false);
+  s.lineTo(-hx, r); s.absarc(-hx, 0, r, Math.PI / 2, Math.PI * 1.5, false);
+  return s;
+}
+// 펠트 그림: 등급 색 + 결 + 베팅 선 + 투어 엠블럼 자리(희미하게)
+const stadFeltCache = {};
+function stadiumFeltTex(tier, tour) {
+  const key = tier + '|' + (tour ? tour.id : '');
+  if (stadFeltCache[key]) return stadFeltCache[key];
+  return (stadFeltCache[key] = canvasTex(1024, 512, (g, w, h) => {
+    g.fillStyle = tour && tour.felt ? tour.felt : FELT[tier]; g.fillRect(0, 0, w, h);
+    noise(g, w, h, 16000, 0.06, false); noise(g, w, h, 9000, 0.03, true);
+    // 가장자리가 조금 어둡게(조명 웅덩이)
+    const vg = g.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, w * 0.55); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.35)');
+    g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    // 베팅 선(스타디움 모양)
+    g.strokeStyle = tour ? tour.line || FELT_LINE : FELT_LINE; g.lineWidth = 5;
+    const r = h * 0.36, hx = w / 2 - h / 2;
+    g.beginPath(); g.moveTo(w / 2 - hx, h / 2 - r); g.lineTo(w / 2 + hx, h / 2 - r); g.arc(w / 2 + hx, h / 2, r, -Math.PI / 2, Math.PI / 2);
+    g.lineTo(w / 2 - hx, h / 2 + r); g.arc(w / 2 - hx, h / 2, r, Math.PI / 2, Math.PI * 1.5); g.stroke();
+    // 엠블럼(그림이 오면 바꿔 끼운다): 투어 이름을 은은하게
+    if (tour) {
+      g.save(); g.globalAlpha = 0.16; g.fillStyle = tour.color || '#d4af37';
+      g.font = `700 ${h * 0.13}px "Cormorant Garamond", "Playfair Display", serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(tour.short, w / 2, h * 0.62); g.lineWidth = 3; g.strokeStyle = tour.color || '#d4af37';
+      g.beginPath(); g.arc(w / 2, h * 0.62, h * 0.12, 0, TAU); g.globalAlpha = 0.1; g.stroke(); g.restore();
+    }
+  }));
+}
+function makeStadium(tier) {
+  const g = new THREE.Group();
+  const { L, W, H } = STAD;
+  const feltM = new THREE.MeshPhysicalMaterial({ map: stadiumFeltTex(tier, null), roughness: 0.95, sheen: 1, sheenRoughness: 0.7, sheenColor: new THREE.Color('#1c3327'), normalMap: feltNormal(), normalScale: new THREE.Vector2(0.35, 0.35) });
+  const fg = new THREE.ShapeGeometry(stadiumShape(L, W, 0.13), 24);
+  // UV: 펠트 그림(2:1)을 긴 축에 맞춘다
+  { const p = fg.attributes.position, uv = fg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + L / 2) / L, (p.getY(i) + W / 2) / W); }
+  fg.rotateX(-Math.PI / 2);
+  const felt = new THREE.Mesh(fg, feltM); felt.position.y = H + 0.02; felt.receiveShadow = true; g.add(felt);
+  g.userData.felt = feltM;
+  // 나무 띠(레일 안쪽)
+  const woodS = stadiumShape(L, W, 0.075); woodS.holes.push(stadiumShape(L, W, 0.13));
+  const wg = new THREE.ShapeGeometry(woodS, 24); wg.rotateX(-Math.PI / 2);
+  const woodM = new THREE.MeshPhysicalMaterial({ map: woodTex(), roughness: 0.35, color: '#c9a58a', clearcoat: 0.8, clearcoatRoughness: 0.2 });
+  const wood = new THREE.Mesh(wg, woodM); wood.position.y = H + 0.024; wood.receiveShadow = true; g.add(wood);
+  g.userData.apron = woodM;
+  // 가죽 레일
+  const railM = new THREE.MeshPhysicalMaterial({ color: '#2a140e', roughness: 0.5, normalMap: leatherNormal(), normalScale: new THREE.Vector2(0.6, 0.6), clearcoat: 0.35, clearcoatRoughness: 0.45 });
+  const rail = new THREE.Mesh(new THREE.TubeGeometry(new StadiumCurve(L, W, H + 0.035, -0.035), 160, 0.062, 12, true), railM);
+  rail.castShadow = true; rail.receiveShadow = true; g.add(rail); g.userData.rail = railM;
+  const trim = new THREE.Mesh(new THREE.TubeGeometry(new StadiumCurve(L, W, H + 0.028, -0.072), 160, 0.006, 5, true), GOLD()); g.add(trim);
+  const led = new THREE.Mesh(new THREE.TubeGeometry(new StadiumCurve(L, W, H + 0.03, -0.0), 160, 0.004, 5, true), new THREE.MeshBasicMaterial({ color: '#ffb347' }));
+  led.position.y = -0.06; led.visible = false; g.add(led); g.userData.led = led;
+  // 옆면(앞치마)
+  const ap = new THREE.Mesh(new THREE.TubeGeometry(new StadiumCurve(L, W, H - 0.04, -0.045), 160, 0.05, 6, true), new THREE.MeshStandardMaterial({ color: '#141012', roughness: 0.6 }));
+  ap.scale.y = 1; g.add(ap);
+  const base = new THREE.Mesh(new THREE.ExtrudeGeometry(stadiumShape(L, W, 0.1), { depth: 0.06, bevelEnabled: false, curveSegments: 16 }), new THREE.MeshStandardMaterial({ color: '#141012', roughness: 0.6 }));
+  base.rotation.x = -Math.PI / 2; base.position.y = H - 0.06; g.add(base);
+  for (const sx of [-1, 1]) {
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, H - 0.08, 20), DARKMETAL()); ped.position.set(sx * (L / 2 - W / 2) * 0.7, (H - 0.08) / 2, 0); g.add(ped);
+  }
+  // 딜러 앞: 칩 트레이와 카드 슈
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.13), new THREE.MeshStandardMaterial({ color: '#0d0d10', roughness: 0.4, metalness: 0.4 }));
+  tray.position.set(0, H + 0.035, -W / 2 + 0.2); g.add(tray);
+  const tc = ['#f2efe8', '#a3161c', '#1d6b3c', '#1b1a1c', '#5b2a7e', '#d9b23a'];
+  const trayChips = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.019, 0.019, 0.16, 16), new THREE.MeshStandardMaterial({ roughness: 0.5 }), tc.length);
+  tc.forEach((c, k) => { _m.makeRotationZ(Math.PI / 2).setPosition(-0.17 + k * 0.068, H + 0.06, -W / 2 + 0.2); trayChips.setMatrixAt(k, _m); trayChips.setColorAt(k, _c.set(c)); });
+  g.add(trayChips);
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.2), new THREE.MeshPhysicalMaterial({ color: '#1a1a1e', roughness: 0.2, clearcoat: 1 }));
+  shoe.position.set(0.42, H + 0.07, -W / 2 + 0.22); shoe.rotation.x = -0.2; shoe.castShadow = true; g.add(shoe);
+  // 딜러 버튼(판마다 자리를 옮긴다)
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 24), [new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.4 }), new THREE.MeshStandardMaterial({ map: buttonTex(), roughness: 0.4 }), new THREE.MeshStandardMaterial({ color: '#f4f1ea' })]);
+  btn.position.set(0, H + 0.03, 0.3); btn.castShadow = true; g.add(btn); g.userData.button = btn;
+  return g;
+}
+function buttonTex() { return canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b1a1c'; g.font = '800 64px Montserrat, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('D', w / 2, h / 2 + 4); }); }
+// 스타디움 자리: 둘레를 따라. 0번(나)은 +Z 가운데, 딜러는 -Z 가운데. count = 상대 수
+const STAD_FR = { 1: [0.5], 2: [0.34, 0.66], 3: [0.25, 0.4, 0.75], 4: [0.17, 0.36, 0.64, 0.83], 5: [0.15, 0.29, 0.415, 0.67, 0.84] };
+function stadiumSeats(count) {
+  const cv = new StadiumCurve(STAD.L, STAD.W, 0, 0.42);
+  return (STAD_FR[count] || []).map(f => { const p = cv.getPoint(f); return { x: p.x, z: p.z, ang: Math.atan2(p.x, -p.z) }; });
+}
+
 function makeLamp(main) {
   const g = new THREE.Group();
   const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.5, 0.26, 32, 1, true), new THREE.MeshStandardMaterial({ color: '#0f1d16', roughness: 0.4, metalness: 0.6, side: THREE.DoubleSide }));
@@ -871,12 +979,105 @@ function makeLamp(main) {
   return g;
 }
 
+// ================= 대회 환경: 대회장 홀·파이널 무대 (Blender에서 조명을 구운 GLB) =================
+// 구운 재질(baked_*)은 조명 없이 그림 그대로(MeshBasicMaterial), 배너(banner)는 투어 색 그림, 스크린(screen)은 순위표 캔버스.
+// GLB를 못 받으면 코드로 만든 가벼운 홀로 대신한다. 대회 모드에 들어갈 때만 받는다(첫 로딩에 영향 없음).
+const ENV = { cache: {}, cur: null, group: null, screenTex: null, bannerTex: null, people: null, spots: null };
+const ENV_FILES = { hall: 'assets/env/tourney_hall.glb', final: 'assets/env/final_stage.glb' };
+function bannerCanvas(tour) {
+  return canvasTex(256, 768, (g, w, h) => {
+    const c1 = tour ? tour.bg : '#101014', c2 = tour ? tour.color : '#d4af37';
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c1); gr.addColorStop(1, '#050507'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = c2; g.lineWidth = 6; g.strokeRect(14, 14, w - 28, h - 28);
+    g.globalAlpha = 0.18; for (let y = 60; y < h; y += 46) { g.beginPath(); g.moveTo(14, y); g.lineTo(w / 2, y + 26); g.lineTo(w - 14, y); g.strokeStyle = c2; g.lineWidth = 2; g.stroke(); }
+    g.globalAlpha = 1; g.fillStyle = c2; g.textAlign = 'center'; g.font = '700 64px "Cormorant Garamond","Playfair Display",serif';
+    g.save(); g.translate(w / 2, h * 0.5); g.rotate(-Math.PI / 2); g.fillText(tour ? tour.short : 'CARD LOUNGE', 0, 20); g.restore();
+  });
+}
+function screenCanvas() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// 순위 스크린에 글을 그린다: rows = [[이름, 칩]], title
+function drawScreen(title, rows, tour) {
+  if (!ENV.screenTex) return;
+  const c = ENV.screenTex.image, g = c.getContext('2d'), w = c.width, h = c.height;
+  g.fillStyle = '#05060a'; g.fillRect(0, 0, w, h);
+  const col = tour ? tour.color : '#d4af37';
+  g.fillStyle = col; g.fillRect(0, 0, w, 70);
+  g.fillStyle = '#050507'; g.font = '800 40px Montserrat, sans-serif'; g.textBaseline = 'middle'; g.fillText(title || 'CHIP COUNTS', 28, 37);
+  g.font = '700 34px Montserrat, "Pretendard Variable", sans-serif';
+  (rows || []).slice(0, 9).forEach((r, i) => {
+    const y = 110 + i * 52;
+    g.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.08)'; g.fillRect(16, y - 24, w - 32, 48);
+    g.fillStyle = r[2] ? col : '#e9e6df'; g.fillText(`${i + 1}. ${r[0]}`, 32, y);
+    g.textAlign = 'right'; g.fillText(r[1], w - 32, y); g.textAlign = 'left';
+  });
+  ENV.screenTex.needsUpdate = true;
+}
+function prepEnv(root, tour) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material, name = (m && m.name) || '';
+    if (/^baked/.test(name)) { o.material = new THREE.MeshBasicMaterial({ map: m.map, fog: true }); if (m.map) m.map.colorSpace = THREE.SRGBColorSpace; }
+    else if (/banner/.test(name)) { o.material = new THREE.MeshBasicMaterial({ map: ENV.bannerTex, fog: true, side: THREE.DoubleSide }); }
+    else if (/screen/.test(name)) { o.material = new THREE.MeshBasicMaterial({ map: ENV.screenTex, toneMapped: false }); }
+    else if (/beam/.test(name)) { o.material = new THREE.MeshBasicMaterial({ color: '#fff3d6', transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); }
+    o.castShadow = false; o.receiveShadow = false;
+    if (/people/.test(o.name)) ENV.people = o;
+  });
+}
+// 코드로 만든 대체 홀: 테이블 몇 개와 어두운 바닥, 천장 조명 웅덩이
+function fallbackEnv(kind) {
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: kind === 'final' ? '#050507' : '#0b0c16', roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
+  const deco = new THREE.Group();
+  const spots = kind === 'final' ? [] : [[-4, 0], [4, 0], [-8, 0], [8, 0], [-4, -4.4], [0, -4.4], [4, -4.4], [-8, -4.4], [8, -4.4], [0, -8.8], [-4, -8.8], [4, -8.8]];
+  spots.forEach(([x, z]) => { const t = makeStadium(1); t.position.set(x, 0, z); deco.add(t); });
+  if (spots.length) g.add(mergeByMaterial(deco));
+  const pool = new THREE.InstancedMesh(new THREE.CircleGeometry(1.8, 32), new THREE.MeshBasicMaterial({ color: '#2a2418', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }), Math.max(1, spots.length));
+  spots.forEach(([x, z], k) => { _m.makeRotationX(-Math.PI / 2).setPosition(x, 0.01, z); pool.setMatrixAt(k, _m); });
+  pool.count = spots.length; g.add(pool);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 4.7), new THREE.MeshBasicMaterial({ map: ENV.screenTex, toneMapped: false }));
+  scr.position.set(0, 4.5, kind === 'final' ? -7 : -15.8); g.add(scr);
+  return g;
+}
+function loadEnv(kind) {
+  if (ENV.cache[kind]) return ENV.cache[kind];
+  return (ENV.cache[kind] = new GLTFLoader().loadAsync(ENV_FILES[kind]).then(gl => gl.scene, e => { console.warn('대회 환경 GLB 없음, 코드 홀로 대신:', kind, e && e.message); return null; }));
+}
+// kind: 'hall' | 'final' | null(라운지로)
+async function showEnv(kind, tour) {
+  if (!ENV.screenTex) ENV.screenTex = screenCanvas();
+  if (kind && tour) { if (ENV.bannerTex) ENV.bannerTex.dispose(); ENV.bannerTex = bannerCanvas(tour); }
+  if (!kind) {
+    if (ENV.group) { scene.remove(ENV.group); ENV.group = null; }
+    ENV.cur = null; ST.env = null; world.group.visible = true; T.lamp.visible = true;
+    if (scene.fog && ST.fog0) scene.fog.density = ST.fog0;
+    return;
+  }
+  if (ENV.cur === kind && ENV.group) { prepEnv(ENV.group, tour); return; }
+  ENV.cur = kind; ST.env = kind;
+  const root = await loadEnv(kind);
+  if (ENV.cur !== kind) return;
+  if (ENV.group) scene.remove(ENV.group);
+  ENV.people = null;
+  ENV.group = root ? root.clone(true) : fallbackEnv(kind);
+  prepEnv(ENV.group, tour);
+  scene.add(ENV.group);
+  world.group.visible = false; T.lamp.visible = kind !== 'final';
+  if (scene.fog) { ST.fog0 = ST.fog0 || scene.fog.density; scene.fog.density = kind === 'final' ? 0.05 : 0.028; }
+  renderer.shadowMap.needsUpdate = true;
+}
+
 // ================= 메인 테이블, 조명 =================
 const T = {};
 function buildMain() {
   T.group = new THREE.Group(); scene.add(T.group);
   T.round = makeTable('round', 0); T.half = makeTable('half', 0); T.half.visible = false;
-  T.group.add(T.round, T.half);
+  T.stadium = makeStadium(0); T.stadium.visible = false;
+  T.group.add(T.round, T.half, T.stadium);
   T.lamp = makeLamp(true); scene.add(T.lamp);
   // 조명: 반구광(아주 약하게) + 테이블 위 스포트(그림자) + 뒤쪽 테두리광 + 앞쪽 보조광
   T.hemi = new THREE.HemisphereLight('#ffe7c4', '#1a0b10', 0.35); scene.add(T.hemi);
@@ -1000,7 +1201,7 @@ function camFx(kind, ms, o) {
   if (ST.mode !== 'game' || motionLow()) return;
   const cur = ST.camFx;
   // 쇼다운·올인 연출 중에는 '내 차례' 같은 약한 연출이 덮어쓰지 않는다
-  const rank = { myturn: 1, win: 2, showdown: 3, allin: 3 };
+  const rank = { myturn: 1, win: 2, showdown: 3, allin: 3, enter: 4 };
   if (cur && now() < cur.until && rank[cur.kind] > rank[kind]) return;
   ST.camFx = Object.assign({ kind, until: now() + ms * speedK(), push: 0, w: 2.4 }, o);
 }
@@ -1329,6 +1530,8 @@ function frame(t) {
     const k = (world.slotTick * 7) % world.slots.count;
     world.slots.setColorAt(k, _c.setHSL(hash(world.slotTick) , 0.75, 0.5).multiplyScalar(1.6)); world.slots.instanceColor.needsUpdate = true;
   }
+  if (ENV.people && !motionLow()) ENV.people.position.y = Math.sin(t * 0.0011) * 0.004;
+  for (const h of stage.hooks) h(dt, t);
   updateLabels();
   // 렌더
   renderer.info.reset();
@@ -1425,6 +1628,11 @@ function setFelt(tier, half) {
   T.round.userData.felt.map = tex; T.round.userData.felt.needsUpdate = true;
   T.half.userData.felt.map = tex; T.half.userData.felt.needsUpdate = true;
   T.round.visible = !half; T.half.visible = !!half;
+  T.stadium.visible = false;
+  if (ST.shape === 'stadium') {
+    T.round.visible = T.half.visible = false; T.stadium.visible = true;
+    T.stadium.userData.felt.map = stadiumFeltTex(tier, ST.tour); T.stadium.userData.felt.needsUpdate = true;
+  }
 }
 function resetTable() {
   T.cards.forEach(c => { c.visible = false; c.userData.busy = false; c.userData.layer = null; });
@@ -1444,7 +1652,7 @@ function applyTheme(t) {
   if (!t || !T.round) return;
   FELT = t.felt.slice(); FELT_LINE = t.feltLine;
   for (const k in feltCache) { feltCache[k].dispose(); delete feltCache[k]; }
-  for (const tb of [T.round, T.half]) {
+  for (const tb of [T.round, T.half, T.stadium]) {
     const u = tb.userData;
     u.felt.sheenColor.set(t.sheen);
     u.rail.color.set(t.rail); u.rail.roughness = t.railRough; u.rail.clearcoat = t.railCoat;
@@ -1466,6 +1674,7 @@ function applyTheme(t) {
     atlasTex.needsUpdate = true;
   }
   // 지금 보이는 펠트도 새 색으로
+  for (const k in stadFeltCache) { stadFeltCache[k].dispose(); delete stadFeltCache[k]; }
   setFelt(ST.tier || 0, T.half.visible);
 }
 const stage = {
@@ -1479,12 +1688,14 @@ const stage = {
   // 로비: 라운지를 천천히 돌아보는 카메라, 메인 테이블에는 손님 몇 명
   lobby() {
     ST.mode = 'lobby'; resetTable(); clearChars(); ST.labels.clear(); ST.focus = null;
+    ST.shape = null; ST.tour = null; showEnv(null);
     setFelt(0, false); spawnLobbyNPCs();
     camera.clearViewOffset(); resize();
   },
   // 게임 설정: 테이블 가까이 다가가고, 고른 방 등급의 펠트 색으로 바꾼다
   setup(game, tier) {
     if (ST.mode !== 'setup' && ST.mode !== 'lobby') stage.lobby();
+    ST.shape = null;
     ST.mode = 'setup';
     setFelt(tier, game === 'blackjack');
     ST.lobbyNPC.forEach(c => { c.root.visible = game !== 'blackjack'; });
@@ -1496,20 +1707,25 @@ const stage = {
     ST.mode = 'game'; resetTable(); clearChars();
     ST.lobbyNPC.forEach(disposeChar); ST.lobbyNPC = [];
     ST.game = o.game; ST.me = o.me || null; ST.labels = o.labels || new Map();
+    ST.shape = o.shape === 'stadium' ? 'stadium' : null; ST.tour = o.tour || null;
+    if (!ST.shape && ST.env) showEnv(null);
     setFelt(o.tier || 0, o.game === 'blackjack');
-    const seats = seatLayout(o.opps.length);
+    const stad = ST.shape === 'stadium';
+    const seats = stad ? stadiumSeats(o.opps.length) : seatLayout(o.opps.length);
     o.opps.forEach((a, k) => { const c = makeChar(a); if (k === 0 && Real.MOTION === 'one') c.m2 = true; placeChar(c, seats[k].x, seats[k].z); c.seat = seats[k]; c.setFan(0); scene.add(c.root); ST.chars.set(a.uid, c); });
     if (o.dealer) {
-      const d = makeChar(o.dealer, { standing: true }); placeChar(d, 0, -0.2); d.setBase('standing'); if (d.restHands) d.restHands(DEALER_REST); d.setFan(0); scene.add(d.root); ST.dealer = d;
+      const d = makeChar(o.dealer, { standing: true }); placeChar(d, 0, stad ? -(STAD.W / 2 + 0.36) : -0.2); d.setBase('standing'); if (d.restHands) d.restHands(DEALER_REST); d.setFan(0); scene.add(d.root); ST.dealer = d;
     }
     if (o.me) {
       // 내 아바타: 내 자리에 앉되 메인 카메라에는 안 보이는 층(1)에 둔다. 내 얼굴 창에서만 보인다
-      const m = makeChar(o.me); if (m.m) m.m.noPlayer = true; placeChar(m, 0, 1.45); m.root.traverse(x => { const two = x.layers.isEnabled(2); x.layers.set(1); if (two) x.layers.enable(2); }); scene.add(m.root); ST.mine = m;
+      const m = makeChar(o.me); if (m.m) m.m.noPlayer = true; placeChar(m, 0, stad ? STAD.W / 2 + 0.42 : 1.45); m.root.traverse(x => { const two = x.layers.isEnabled(2); x.layers.set(1); if (two) x.layers.enable(2); }); scene.add(m.root); ST.mine = m;
       m.lookAt.set(0, 0.85, 0);
     }
     T.deck.visible = o.game !== 'blackjack' && o.game !== 'holdem';
     if (o.game === 'holdem' || o.game === 'blackjack') T.deck.visible = true, T.deck.position.set(o.game === 'blackjack' ? 0.6 : -0.32, 0.795, o.game === 'blackjack' ? 0.15 : -0.25);
     else T.deck.position.set(-0.28, 0.795, -0.05);
+    if (stad) T.deck.position.set(0.42, 0.8, -STAD.W / 2 + 0.36);
+    if (stad) T.stadium.userData.button.position.set(0, STAD.H + 0.03, 0.3);
     requestAnimationFrame(() => { ST.stageFrac = layoutFrac(); fitGameCamera(); ST.camPos.copy(ST.camPosT).add(_v.set(0, 0.6, 1.2)); });
   },
   _calls() {
@@ -1582,6 +1798,7 @@ const stage = {
     const from = deckWorld(new V3());
     for (let r = 0; r < Math.min(k, 3); r++) {
       for (const a of actors) {
+        if (ST.dealer && ST.shape === 'stadium') act(ST.dealer, 'deal', [['deal', 200], ['standing', 60]]);
         const c = charOf(a);
         const to = c ? c.worldHand(false, new V3()) : meWorld(new V3());
         flyCard(from, to, null, { dur: 260, arc: 0.12 });
@@ -1646,6 +1863,8 @@ const stage = {
       });
       setTimeout(() => { T.chipList.length = 0; T.chipsDirty = true; }, 1600 * speedK());
       if (rc) act(rc, 'push', [['push', 400], ['idle', 100]], handPts(rc, 0.12, 0.8, 0.55));
+      // 대회: 딜러가 팟을 이긴 사람 쪽으로 밀어 준다
+      if (ST.dealer && ST.shape === 'stadium') act(ST.dealer, 'push', [['push', 420], ['standing', 100]], handPts(ST.dealer, 0.12, 0.8, 0.5));
       return;
     }
     if (c) act(c, 'push', [['push', 380], ['idle', 120]], handPts(c, 0.1, 0.8, 0.5));
@@ -1707,6 +1926,7 @@ const stage = {
   // 가운데 공용 카드(홀덤 보드)
   board(cards) {
     const placed = ST.tableCards.filter(m => m.userData.board).length;
+    if (ST.dealer && cards.length > placed) act(ST.dealer, 'deal', [['deal', 260], ['standing', 100]]);
     cards.slice(placed).forEach((card, k) => {
       const i = placed + k;
       flyCard(deckWorld(new V3()), new V3((i - 2) * 0.095, 0.782, -0.12), card, { keep: 'meld', dur: 360, yaw: 0 }).then(m => { m.userData.board = true; });
@@ -1761,12 +1981,46 @@ const stage = {
   onThink(a, on) { const c = charOf(a); if (!c) return; if (on) act(c, 'think', [['think', 1400]]); },
   // 체크: 테이블을 손가락으로 두 번 톡톡
   // 올인: 천천히 그 사람 쪽으로 다가간다(긴장)
+  // 대회: 딜러가 버튼을 그 자리 앞으로 옮긴다
+  button(a) {
+    if (ST.shape !== 'stadium') return;
+    const b = T.stadium.userData.button, c = charOf(a);
+    const to = c ? new V3(c.root.position.x * 0.6, STAD.H + 0.03, c.root.position.z * 0.6 + (c.root.position.z < 0 ? 0.08 : 0)) : new V3(0.25, STAD.H + 0.03, STAD.W / 2 - 0.2);
+    const from = b.position.clone();
+    if (ST.dealer) act(ST.dealer, 'push', [['push', 300], ['standing', 100]], { target: from.clone().add(T.group.position) });
+    tween(520, k => { b.position.lerpVectors(from, to, ease(k)); b.position.y = STAD.H + 0.03 + Math.sin(Math.PI * k) * 0.02; });
+  },
+  // 긴장 연출: allin(천천히 다가감) | showdown | bubble(조명 어둡게) | calm(되돌림)
+  tension(kind) {
+    if (kind === 'allin') camFx('allin', 3200, { push: 0.08, look: new V3(0, 0.8, -0.1), lookK: 0.25, w: 1.0 });
+    else if (kind === 'showdown') camFx('showdown', 3600, { push: 0.11, look: new V3(0, 0.78, -0.12), lookK: 0.32, w: 1.2 });
+    else if (kind === 'bubble' || kind === 'calm') {
+      const k = kind === 'bubble' ? 0.55 : 1, base = ST.lightBase || (ST.lightBase = { hemi: T.hemi.intensity, rim: T.rim.intensity, fill: T.fill.intensity, key: T.key.intensity });
+      const from = { hemi: T.hemi.intensity, rim: T.rim.intensity, fill: T.fill.intensity, key: T.key.intensity };
+      tween(1200, t => { for (const n of ['hemi', 'rim', 'fill']) T[n].intensity = lerp(from[n], base[n] * k, t); T.key.intensity = lerp(from.key, base.key * (kind === 'bubble' ? 0.85 : 1), t); });
+      if (kind === 'calm') ST.lightBase = null;
+    }
+  },
   allin(a) { const c = charOf(a); camFx('allin', 2600, { push: 0.07, look: c ? c.root.position.clone().setY(1.0) : null, lookK: 0.2, w: 1.1 }); },
   check(a) { const c = charOf(a); if (c) act(c, 'check', [['nodDown', 300]], handPts(c, -0.08, 0.785, 0.45, true)); },
   onSay(a, text) {
     const c = charOf(a) || (ST.mine && ST.me && a.uid === ST.me.uid ? ST.mine : null);
     if (c) c.talkUntil = now() + Math.min(2200, 260 + String(text).length * 110);
   },
+  // ---------- 대회 ----------
+  env(kind, tour) { return showEnv(kind, tour); },
+  envScreen(title, rows, tour) { drawScreen(title, rows, tour); },
+  // 장면 진입 연출: 'hall' = 대회장 뒤 높은 곳에서 날아와 내 자리에 앉는다, 'final' = 무대 위에서 내려온다
+  enter(kind) {
+    if (motionLow()) return;
+    if (kind === 'final') { ST.camPos.set(0, 5.5, 7.5); ST.camTgt.set(0, 1.4, -2); }
+    else { ST.camPos.set(-3.5, 5.2, 9.5); ST.camTgt.set(0, 1.2, -6); }
+    ST.camVel.set(0, 0, 0); ST.camTgtVel.set(0, 0, 0);
+    ST.camFx = { kind: 'enter', until: now() + 4800, push: 0, w: 0.95 };
+  },
+  // 지구본 등 다른 모듈용: 매 프레임 불리는 함수, 내부 객체
+  hooks: [],
+  _internals() { return { THREE, scene, camera, renderer, ST, world, T, camFx, tween, canvasTex, GOLD, DARKMETAL, motionLow, quality: () => quality }; },
   // 2D로 돌아가기(디버그·오류)
   stop() { running = false; stage.active = false; renderer.domElement.style.display = 'none'; document.body.classList.remove('three'); },
 };
