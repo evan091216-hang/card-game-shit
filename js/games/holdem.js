@@ -34,7 +34,7 @@
     function eqHTML() {
       if (!equityRows) return '';
       return `<div class="hd-tv" aria-live="polite">${equityRows.map(r => `<div class="tv-row${r.lead ? ' lead' : ''}"><span class="nm">${U.esc(r.nick)}</span>
-        <span class="cs">${r.cards.map(c => C.cardSVG(card(c))).join('')}</span><span class="bar"><i style="width:${Math.round(r.eq * 100)}%"></i></span><b class="pc">${Math.round(r.eq * 100)}%</b></div>`).join('')}</div>`;
+        <span class="cs">${r.cards.map(c => C.cardSVG(card(c))).join('')}</span><span class="eqbar"><i style="width:${Math.round(r.eq * 100)}%"></i></span><b class="pc">${Math.round(r.eq * 100)}%</b></div>`).join('')}</div>`;
     }
     function render(show, board) {
       seats.forEach((s, i) => { T.setInfo(s.actor, seatInfo(i)); T.setOut(s.actor, st && (st.P[i].folded || st.P[i].out)); });

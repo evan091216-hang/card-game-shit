@@ -173,6 +173,7 @@
       <div class="game-list">
         ${GAME_LIST.map(g => `<button class="game-card${g.soon ? ' soon' : ''}" data-g="${g.key}">
           <span class="g-name">${g.name}</span><span class="g-desc">${g.desc}</span>${g.soon ? '<span class="g-soon">다음 단계에서 열려요</span>' : ''}</button>`).join('')}
+        <button class="game-card tour" data-g="tour"><span class="g-name">글로벌 투어</span><span class="g-desc">${CL.state.tourney ? '<b class="gift">진행 중인 대회 이어 하기</b>' : 'WSOP · EPT · WPT · Triton 대회'}</span></button>
         <button class="game-card slot" data-g="slot"><span class="g-name">슬롯머신</span><span class="g-desc" id="slotDesc">${slotDesc()}</span></button>
       </div>
       <nav class="lobby-nav">
@@ -196,6 +197,7 @@
       CL.sound.unlock(); CL.sound.click();
       const g = b.dataset.g;
       if (g === 'slot') return CL.games.slot.open();
+      if (g === 'tour') return CL.tourney.open();
       const info = GAME_LIST.find(x => x.key === g);
       if (info.soon) return toast('훌라는 다음 단계에서 열려요');
       setup(info);
@@ -450,6 +452,8 @@
       <label class="field"><span>그래픽 품질</span><select id="sGfx"><option value="auto">자동(느리면 낮춤)</option><option value="high">높음</option><option value="low">낮음(배터리 절약)</option></select></label>
       <label class="field"><span>움직임</span><select id="sMotion"><option value="full">기본</option><option value="reduced">줄이기(멀미·배터리)</option></select></label>
       ${acctHTML()}
+      <h3>글로벌 투어</h3>
+      <p class="fine">${CL.tourney ? CL.tourney.FAN : ''}</p>
       <h3>세이브 코드</h3>
       <p class="fine">진행 상황은 이 브라우저에만 저장돼요. 다른 기기에서 이어 하려면 코드를 복사해 두었다가 붙여 넣으세요.</p>
       <button class="btn wide" id="copyCode">세이브 코드 복사</button>
@@ -558,7 +562,7 @@
   const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } };
   CL.motion = {
-    reduced: () => pref('cl.motion', 'full') === 'reduced' || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
+    reduced: () => pref('cl.motion', 'full') === 'reduced' || /[?&]motion=reduced/.test(location.search) || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
     // ms 단위: fast / base / emph (테마마다 다르다)
     ms(name) { if (this.reduced()) return 1; const v = getComputedStyle(document.documentElement).getPropertyValue({ fast: '--dur-fast', base: '--dur', emph: '--dur-emph' }[name] || '--dur'); return parseFloat(v) || 220; },
     apply() { document.documentElement.classList.toggle('reduced', this.reduced()); },

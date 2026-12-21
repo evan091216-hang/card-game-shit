@@ -144,7 +144,9 @@ export function setRoute(cities, color) {
 // 지역(위도·경도) 쪽으로 돌리고 다가간다
 export function focus(lat, lon, dist) {
   // 지구 로컬에서 그 점이 카메라(+Z 쪽)를 보도록 yaw/pitch를 정한다
-  G.yawT = -((lon + 180) * Math.PI / 180) + Math.PI / 2 * 0 - Math.PI / 2;
+  // 회전 뒤 그 점이 +Z(카메라 쪽)로 오려면 yaw = π/2 - θ (θ = 경도+180°). 가까운 쪽으로 돌도록 감는다
+  const tgt = Math.PI / 2 - (lon + 180) * Math.PI / 180;
+  G.yawT = G.yaw + Math.atan2(Math.sin(tgt - G.yaw), Math.cos(tgt - G.yaw));
   G.pitchT = Math.max(-1.0, Math.min(1.0, lat * Math.PI / 180 * 0.9));
   G.distT = dist || 2.0;
 }

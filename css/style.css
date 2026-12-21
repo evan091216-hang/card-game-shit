@@ -225,9 +225,9 @@ svg.card.big { width: 80px; }
 .tv-row.lead { border-left-color: #5fd38d; }
 .tv-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 700; }
 .tv-row .cs svg.card { width: 26px; margin-right: 2px; }
-.tv-row .bar { height: 8px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; }
-.tv-row .bar i { display: block; height: 100%; background: linear-gradient(90deg, #c9a23c, #f3d77a); transition: width .6s ease; }
-.tv-row.lead .bar i { background: linear-gradient(90deg, #2f9d62, #7be0a5); }
+.tv-row .eqbar { height: 8px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; }
+.tv-row .eqbar i { display: block; height: 100%; background: linear-gradient(90deg, #c9a23c, #f3d77a); transition: width .6s ease; }
+.tv-row.lead .eqbar i { background: linear-gradient(90deg, #2f9d62, #7be0a5); }
 .tv-row .pc { text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
 @keyframes tvIn { from { opacity: 0; transform: translateY(6px); } }
 .hd-hole { display: flex; align-items: center; gap: 6px; margin: 0 auto; }

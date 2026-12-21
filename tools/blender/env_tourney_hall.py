@@ -152,4 +152,6 @@ bake_lightmap(R, SIZE, 'hall_room', 1.0, os.path.join(REPO, 'assets_src', 'env',
 bake_lightmap(Tb, SIZE, 'hall_tables', 1.0, os.path.join(REPO, 'assets_src', 'env', 'hall_tables.png'))
 bake_lightmap(Pp, SIZE // 2, 'hall_people', 1.0, os.path.join(REPO, 'assets_src', 'env', 'hall_people.png'))
 # 확인용: 구운 결과만으로 렌더(조명 끄고 발광으로)
-export_glb([R, Tb, Pp] + swap, os.path.join(OUT_DIR, 'tourney_hall.glb'), 78)
+# 게임은 구운 색만 쓰므로(조명 계산 없음) 법선은 빼고, 실루엣은 정점을 줄인다 → 3MB 이하
+decimate(Pp, 0.4); decimate(Tb, 0.6)
+export_glb([R, Tb, Pp] + swap, os.path.join(OUT_DIR, 'tourney_hall.glb'), 78, normals=False)

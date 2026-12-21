@@ -84,6 +84,7 @@ for (let k = 0; k < N; k++) {
     r.elims.forEach(e => { if (e.id !== 0 && E.canReenter(T, e.id) && rng() < 0.35) { E.reenter(T, e.id, rng); reent++; } });
     const tot = E.totalChips(T);
     if (tot !== T.entries * ev.stack) { ok(false, `칩 보존 ${ev.id} ${tot} vs ${T.entries * ev.stack} @${steps}`); break; }
+    if (!Object.values(T.players).every(p => Number.isInteger(p.chips))) { ok(false, `칩이 정수가 아님 ${ev.id} @${steps}`); break; }
     if (!T.done) {
       const sz = T.tables.map(t => t.seats.length);
       ok(Math.max(...sz) <= 6 && Math.max(...sz) - Math.min(...sz) <= 1, `테이블 균형 ${sz}`);

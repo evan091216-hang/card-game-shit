@@ -6,6 +6,8 @@
   const D = () => CL.tourData;
   const SEATS = 6;
   const SKILL = [0.9, 1.0, 1.1, 1.22];
+  // 테이블 크기: 헤즈업 2명, 쇼트핸드 4명, 나머지 6명
+  const sizeOf = T => T.size || SEATS;
 
   // ---------- 참가자 뽑기 ----------
   // AI는 참가비의 5배 이상 가진 사람 중에서, 참가비가 비쌀수록 높은 등급이 많이 온다.
@@ -47,7 +49,7 @@
     });
     const T = {
       v: 1, evId: ev.id, stopId: opts.stopId || null, season: opts.season || null, format: fmt, game: ev.game,
-      entries: ids.length, stack: ev.stack, hpl: D().handsPerLevel(ev, fmt), hand: 0, level: 1,
+      entries: ids.length, size: fmt === 'headsup' ? 2 : fmt === 'shorthanded' ? 4 : SEATS, stack: ev.stack, hpl: D().handsPerLevel(ev, fmt), hand: 0, level: 1,
       players, tables: [], nextTable: 1, humanTable: null, order: [], btn: {}, done: false, winner: null, log: [],
       bountyOn, mysteryOn: !!ev.mystery, envelopes: [], sat: ev.sat || null,
     };
@@ -60,7 +62,7 @@
   function seat(T, rng) {
     const ids = Object.keys(T.players).map(Number);
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-    const nt = Math.ceil(ids.length / SEATS);
+    const nt = Math.ceil(ids.length / sizeOf(T));
     T.tables = Array.from({ length: nt }, () => ({ id: T.nextTable++, seats: [] }));
     ids.forEach((id, k) => T.tables[k % nt].seats.push(id));
     T.tables.forEach(t => { T.btn[t.id] = Math.floor(rng() * t.seats.length); });
@@ -113,13 +115,13 @@
   }
   function bubbleInfo(T) {
     const n = aliveCount(T);
-    return { left: n, paid: T.paid, toMoney: Math.max(0, n - T.paid), bubble: n > T.paid && n <= T.paid + 3, handForHand: n > T.paid && n <= T.paid + 1, itm: n <= T.paid, ft: n <= SEATS };
+    return { left: n, paid: T.paid, toMoney: Math.max(0, n - T.paid), bubble: n > T.paid && n <= T.paid + 3, handForHand: n > T.paid && n <= T.paid + 1, itm: n <= T.paid, ft: n <= sizeOf(T) };
   }
   // AI 판단용 버블 압박(0..1): 상금권 직전일수록, 파이널 테이블 상금 차이가 클수록
   function pressure(T) {
     const n = aliveCount(T);
     if (n > T.paid) return Math.max(0, 1 - (n - T.paid) / (T.paid * 0.3 + 3));
-    if (n <= SEATS) return 0.45;
+    if (n <= sizeOf(T)) return 0.45;
     return 0.15;
   }
 
@@ -174,7 +176,7 @@
     T.entries++;
     recalcPrizes(T, rng || Math.random);
     const t = T.tables.slice().sort((a, b) => a.seats.length - b.seats.length)[0];
-    if (t.seats.length < SEATS) t.seats.push(id);
+    if (t.seats.length < sizeOf(T)) t.seats.push(id);
     else { const nt = { id: T.nextTable++, seats: [id] }; T.tables.push(nt); T.btn[nt.id] = 0; }
     balance(T, rng || Math.random);
     if (id === 0) T.humanTable = tableOf(T, 0).id;
@@ -217,7 +219,7 @@
     } else {
       winner = pick(P.map((p, i) => i), P.map(p => p.skill * p.skill));
       const o = Math.floor(rng() * k);
-      if (o !== winner) { const x = L.bb * (1 + rng() * 3); pay(o, x); pay(winner, x); }
+      if (o !== winner) { const x = Math.round(L.bb * (1 + rng() * 3)); pay(o, x); pay(winner, x); }
     }
     // 정산: 이긴 사람이 다른 사람 몫(이긴 사람이 낸 만큼까지)을 가져가고, 넘치는 건 돌려준다
     let pot = 0;
@@ -233,7 +235,7 @@
     const moves = [];
     T.tables = T.tables.filter(t => t.seats.length > 0);
     const n = aliveCount(T);
-    const need = Math.max(1, Math.ceil(n / SEATS));
+    const need = Math.max(1, Math.ceil(n / sizeOf(T)));
     while (T.tables.length > need) {
       const order = T.tables.slice().sort((a, b) => (a.seats.length - b.seats.length) || ((a.id === T.humanTable) - (b.id === T.humanTable)));
       let br = order[0];
@@ -278,7 +280,7 @@
     const levelUp = T.level > before;
     const brk = levelUp && (T.level - 1) % 4 === 0;
     if (T.players[0] && !T.players[0].alive) T.humanTable = null;
-    return { elims: out, moves, levelUp, brk, ft: !T.done && T.tables.length === 1 && T.tables[0].seats.length <= SEATS && aliveCount(T) <= SEATS, done: T.done };
+    return { elims: out, moves, levelUp, brk, ft: !T.done && T.tables.length === 1 && aliveCount(T) <= sizeOf(T), done: T.done };
   }
 
   // 끝까지 빠르게(사람이 탈락했거나 AI끼리만 치는 대회). maxSteps는 안전장치
@@ -288,5 +290,5 @@
     return T;
   }
 
-  CL.tourneyEngine = { SEATS, pickField, create, recalcPrizes, alive, aliveCount, blinds, tableOf, avgStack, totalChips, standings, bubbleInfo, pressure, eliminate, canReenter, reenter, simTableHand, balance, step, runToEnd };
+  CL.tourneyEngine = { SEATS, sizeOf, pickField, create, recalcPrizes, alive, aliveCount, blinds, tableOf, avgStack, totalChips, standings, bubbleInfo, pressure, eliminate, canReenter, reenter, simTableHand, balance, step, runToEnd };
 })();

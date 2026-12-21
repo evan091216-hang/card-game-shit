@@ -259,7 +259,11 @@ def uv_unwrap(o, margin=0.004):
 
 
 def bake_lightmap(o, size, name, exposure=1.0, out_png=None):
-    """조명+색을 한 장에 굽는다(시점과 무관한 확산광 + 발광). 결과 재질은 'baked_<name>' 하나"""
+    """조명+색을 한 장에 굽는다(시점과 무관한 확산광 + 발광). 결과 재질은 'baked_<name>' 하나.
+    인자에 reuse가 있고 out_png가 이미 있으면 굽지 않고 그 그림을 다시 쓴다(내보내기만 다시 할 때)"""
+    if 'reuse' in args() and out_png and os.path.exists(out_png):
+        out = bpy.data.images.load(out_png); out.name = name
+        return _apply_baked(o, name, out)
     img = bpy.data.images.new(name + '_lin', size, size, float_buffer=True, alpha=False)
     for m in o.data.materials:
         if not m: continue
@@ -281,6 +285,10 @@ def bake_lightmap(o, size, name, exposure=1.0, out_png=None):
     out.pixels = np.concatenate([rgb, np.ones((size, size, 1), np.float32)], axis=2).ravel().tolist()
     if out_png:
         out.filepath_raw = out_png; out.file_format = 'PNG'; out.save()
+    return _apply_baked(o, name, out)
+
+
+def _apply_baked(o, name, out):
     # 재질 하나로 바꾼다
     bm = bpy.data.materials.new('baked_' + name); bm.use_nodes = True
     p = bm.node_tree.nodes.get('Principled BSDF')
@@ -292,12 +300,19 @@ def bake_lightmap(o, size, name, exposure=1.0, out_png=None):
     return out
 
 
-def export_glb(objs, path, quality=80):
+def decimate(o, ratio):
+    """구운 뒤 정점 수 줄이기(UV는 보간으로 유지)"""
+    md = o.modifiers.new('dec', 'DECIMATE'); md.ratio = ratio
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier=md.name)
+
+
+def export_glb(objs, path, quality=80, normals=True):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     kw = dict(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
-              export_texcoord=True, export_normals=True, export_materials='EXPORT', export_animations=False)
+              export_texcoords=True, export_normals=normals, export_materials='EXPORT', export_animations=False)
     try:
         bpy.ops.export_scene.gltf(**kw, export_image_format='WEBP', export_image_quality=quality)
     except TypeError:
