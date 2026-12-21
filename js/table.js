@@ -39,7 +39,7 @@
     const trustEl = app.querySelector('#tTrust');
     const showTrust = () => { if (o.me) trustEl.innerHTML = `AI의 믿음<b>${Math.round(CL.Psych.trust() * 100)}%</b>`; };
     showTrust();
-    if (three) CL.stage.table({ game: o.game || '', tier: o.room ? o.room.tier : 0, opps: o.opps || [], dealer: o.dealer || null, me: o.me || null, labels: new Map([...seats].filter(([uid]) => !o.me || uid !== o.me.uid)) });
+    if (three) CL.stage.table({ game: o.game || '', tier: o.room ? o.room.tier : 0, shape: o.shape || null, tour: o.tour || null, opps: o.opps || [], dealer: o.dealer || null, me: o.me || null, labels: new Map([...seats].filter(([uid]) => !o.me || uid !== o.me.uid)) });
 
     // 관찰 창: 고른 상대 얼굴을 크게
     const focusFace = els.focus.querySelector('.focus-face');
@@ -153,6 +153,8 @@
       fold: a => st() && st().fold(a),
       check: a => st() && st().check && st().check(a),
       allin: a => st() && st().allin && st().allin(a),
+      tension: kind => st() && st().tension && st().tension(kind),
+      button: a => st() && st().button && st().button(a),
       board: cs => st() && st().board(cs),
       reveal: (a, cs) => st() && st().reveal(a, cs),
       bj: (d, hide, hands) => st() && st().bj(d, hide, hands),

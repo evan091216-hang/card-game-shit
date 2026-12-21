@@ -121,7 +121,8 @@
 
   // ---------- 한 판 진행 ----------
   // seats: [{chips}] (칩 0이면 이번 판에 빠짐). button: 버튼 자리
-  function newHand(seats, button, sb, bb) {
+  // ante: 빅 블라인드 앤티(대회). 빅 블라인드 자리가 먼저 낸다(죽은 돈, 메인 팟에 들어간다)
+  function newHand(seats, button, sb, bb, ante) {
     const deck = fullDeck();
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(CL.util.rand() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     const n = seats.length;
@@ -136,6 +137,7 @@
     if (inHand === 2) { sbI = button; bbI = nextLive(button); } else { sbI = nextLive(button); bbI = nextLive(sbI); }
     st.sbI = sbI; st.bbI = bbI;
     for (let r = 0; r < 2; r++) for (let k = 0; k < n; k++) { const j = (sbI + k) % n; if (live(j)) P[j].hole.push(deck.pop()); }
+    if (ante > 0) { const a = Math.min(ante, P[bbI].chips); P[bbI].chips -= a; st.dead = a; if (P[bbI].chips === 0) P[bbI].allin = true; }
     post(st, sbI, sb); post(st, bbI, bb);
     st.cur = bb; st.minRaise = bb;
     P.forEach((p, i) => { if (!p.out && !p.allin) st.need.add(i); });
@@ -160,7 +162,7 @@
     const canRaise = p.canRaise && maxTo > st.cur && active(st).filter(j => !st.P[j].allin && j !== i).length > 0;
     return { toCall, check: toCall === 0, minTo, maxTo, canRaise, pot: potSize(st) };
   }
-  const potSize = st => st.P.reduce((s, p) => s + p.total, 0);
+  const potSize = st => st.P.reduce((s, p) => s + p.total, 0) + (st.dead || 0);
 
   // act: {type:'fold'|'check'|'call'|'raise', to}
   function act(st, i, a) {
@@ -243,6 +245,7 @@
       if (last && last.winners.join() === wins.join() && last.elig.join() === elig.join()) { last.amt += amt; return; }
       pots.push({ amt, winners: wins, score: best, elig });
     });
+    if (st.dead) { if (pots.length) pots[0].amt += st.dead; else { const w = scores.indexOf(Math.max(...scores)); pots.push({ amt: st.dead, winners: [w], score: scores[w], elig: [w] }); } }
     pots.forEach(pt => {
       const share = Math.floor(pt.amt / pt.winners.length);
       let odd = pt.amt - share * pt.winners.length;
@@ -384,5 +387,69 @@
     return equity(p.hole, st.board, Array(opps).fill(1), samples || 80);
   }
 
-  CL.holdemEngine = { evaluate, handName, catOf, pct, equity, newHand, legal, act, active, potSize, decide, strength, newModel, toCard, toInt, fullDeck, drawOuts };
+  // ---------- 올인 런아웃 승률(모두의 패를 알 때, TV 그래픽용) ----------
+  // holes: 자리마다 [a,b] 또는 null(폴드). 남은 카드가 2장 이하면 전부 세고, 아니면 표본
+  function runoutEquity(holes, board, samples) {
+    const live = holes.map((h, i) => (h ? i : -1)).filter(i => i >= 0);
+    const used = new Set(board); holes.forEach(h => h && h.forEach(c => used.add(c)));
+    const rest = fullDeck().filter(c => !used.has(c));
+    const need = 5 - board.length, share = holes.map(() => 0);
+    let n = 0;
+    const score = bd => {
+      let best = -1, ws = [];
+      for (const i of live) { const v = evaluate(holes[i].concat(bd)); if (v > best) { best = v; ws = [i]; } else if (v === best) ws.push(i); }
+      ws.forEach(i => { share[i] += 1 / ws.length; }); n++;
+    };
+    if (need === 0) score(board);
+    else if (need === 1) rest.forEach(c => score(board.concat([c])));
+    else if (need === 2) { for (let a = 0; a < rest.length; a++) for (let b = a + 1; b < rest.length; b++) score(board.concat([rest[a], rest[b]])); }
+    else {
+      const r = rest.slice();
+      for (let s = 0; s < (samples || 1500); s++) {
+        for (let k = 0; k < need; k++) { const j = k + Math.floor(Math.random() * (r.length - k)); const t = r[k]; r[k] = r[j]; r[j] = t; }
+        score(board.concat(r.slice(0, need)));
+      }
+    }
+    return share.map(v => v / Math.max(1, n));
+  }
+
+  // ---------- 대회 판단(캐시 게임 AI는 그대로, 대회에서만 겹쳐 쓴다) ----------
+  // ctx.tourney = {bubble: 0..1(상금권 직전일수록 1), stackRank: 0..1(1이면 칩 리더)}
+  // 10BB 이하: 올인 아니면 폴드(자리·패 순위). Pro·Master는 버블에서 ICM처럼 더 조이고, 칩이 많으면 더 압박한다
+  function decideTourney(st, i, ctx) {
+    const p = st.P[i], L = legal(st, i), tier = ctx.tier, T = ctx.tourney || {};
+    const stackBB = (p.chips + p.bet) / st.bb;
+    const icm = tier >= 2 ? (T.bubble || 0) : 0;
+    const big = (T.stackRank || 0.5) > 0.7;
+    if (st.street === 0 && stackBB <= 10) {
+      const h = pct(p.hole);
+      const nLeft = active(st).length;
+      const late = i === st.button || ((i - st.button + st.n) % st.n) / st.n > 0.6;
+      if (L.toCall === 0 && !L.canRaise) return { type: 'check' };
+      if (st.preRaises === 0) {
+        // 먼저 미는 범위: 짧을수록, 늦은 자리일수록, 사람이 적을수록 넓다
+        let w = 0.12 + (10 - stackBB) * 0.035 + (late ? 0.12 : 0) + (6 - nLeft) * 0.03 - icm * 0.12 + (big ? 0.05 : 0);
+        if (tier === 0) w = 0.18;
+        if (h < w) return L.canRaise ? { type: 'raise', to: L.maxTo } : { type: 'call' };
+        return L.check ? { type: 'check' } : { type: 'fold' };
+      }
+      // 누가 이미 밀었다: 콜 범위는 좁다
+      const price = L.toCall / Math.max(1, p.chips + p.bet);
+      const w = 0.08 + (price < 0.35 ? 0.06 : 0) + (stackBB < 4 ? 0.1 : 0) - icm * 0.05;
+      if (h < w) return L.canRaise && L.maxTo > st.cur ? { type: 'raise', to: L.maxTo } : { type: 'call' };
+      return L.check ? { type: 'check' } : { type: 'fold' };
+    }
+    const a = decide(st, i, ctx);
+    if (icm > 0.3 && !big && st.street >= 0) {
+      // 버블: 큰 콜은 한 번 더 따진다(상금 가치)
+      if (a.type === 'call' && L.toCall > (p.chips + p.bet) * 0.3) {
+        const s = st.street === 0 ? 1 - pct(p.hole) : strength(st, i, 120);
+        if (s < 0.62 + icm * 0.25) return { type: 'fold' };
+      }
+    }
+    if (big && icm > 0.3 && L.check && L.canRaise && Math.random() < 0.25 * icm) return { type: 'raise', to: Math.min(L.maxTo, Math.max(L.minTo, Math.round((st.cur + potSize(st) * 0.6) / st.bb) * st.bb)) };
+    return a;
+  }
+
+  CL.holdemEngine = { runoutEquity, decideTourney, evaluate, handName, catOf, pct, equity, newHand, legal, act, active, potSize, decide, strength, newModel, toCard, toInt, fullDeck, drawOuts };
 })();

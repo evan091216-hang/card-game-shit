@@ -218,6 +218,18 @@ svg.card.big { width: 80px; }
 .hd-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .hd-row .cs svg.card { width: 30px; margin-right: 2px; }
 .hd-row .hn { text-align: right; } .hd-row .hn b { color: var(--gold); }
+/* 올인 런아웃: TV 중계처럼 손패와 승률 */
+.hd-tv { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 3px; margin-top: 4px; animation: tvIn .35s ease-out; }
+.tv-row { display: grid; grid-template-columns: 5.2em auto minmax(40px,1fr) 3em; gap: 6px; align-items: center; font-size: 12px;
+  background: linear-gradient(90deg, rgba(8,10,16,.88), rgba(8,10,16,.6)); border-left: 3px solid var(--gold); padding: 3px 8px; }
+.tv-row.lead { border-left-color: #5fd38d; }
+.tv-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 700; }
+.tv-row .cs svg.card { width: 26px; margin-right: 2px; }
+.tv-row .bar { height: 8px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; }
+.tv-row .bar i { display: block; height: 100%; background: linear-gradient(90deg, #c9a23c, #f3d77a); transition: width .6s ease; }
+.tv-row.lead .bar i { background: linear-gradient(90deg, #2f9d62, #7be0a5); }
+.tv-row .pc { text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+@keyframes tvIn { from { opacity: 0; transform: translateY(6px); } }
 .hd-hole { display: flex; align-items: center; gap: 6px; margin: 0 auto; }
 .hd-hole svg.card.big { width: 76px; }
 .hd-name { margin-left: 8px; font-size: 13px; color: var(--gold); font-weight: 700; }
