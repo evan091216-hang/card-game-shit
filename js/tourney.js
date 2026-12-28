@@ -310,6 +310,7 @@
     const actorOf = id => { if (!actors.has(id)) actors.set(id, CL.makeAIActor(CL.byId(id))); return actors.get(id); };
     const dealer = CL.Psych.makeActor({ kind: 'dealer', char: CL.dealerChar, nick: '딜러', tier: 2, stats: { poker: 70, observe: 60, judge: 60, grit: 60, stamina: 90 }, pers: { aggr: .5, bluff: .2, talk: .4 } });
     let gone = false, Tb = null, R = null, order = [], seats = [], liveTrue = 0, models = new Map(), builtKey = '';
+    const habits = new Map([[0, CL.games.holdem.humanHabit()]]); // 테이블을 옮겨도 이어지는 상대 습관 기억
     const isFT = () => E().aliveCount(T) <= E().sizeOf(T);
     const title = () => `${tr.short} ${ev.en}${isFT() ? ' · FINAL TABLE' : ''}`;
 
@@ -335,7 +336,8 @@
       builtKey = key;
       actors.forEach(a => { a.views = []; });
       seats = order.map(id => ({ actor: actorOf(id), chips: T.players[id].chips, human: id === 0, id, c: id ? CL.byId(id) : null }));
-      models = new Map(seats.map((x, i) => [i, H().newModel()]));
+      seats.forEach(x => { if (!habits.has(x.id)) habits.set(x.id, H().newModel()); });
+      models = new Map(seats.map((x, i) => [i, habits.get(x.id)]));
       Tb = CL.table.build({ game: 'holdem', title: title(), room: { tier: evTier(ev) }, shape: 'stadium', tour: tr, opps: seats.slice(1).map(x => x.actor), dealer, me: human, help: 'holdem', trueVal: () => liveTrue, onLeave: leave });
       const sec = document.querySelector('.table-screen'); sec.classList.add('hd', 'n' + seats.length, 'tourney'); sec.dataset.tour = tr.id;
       Tb.focus(seats[1] ? seats[1].actor : null);

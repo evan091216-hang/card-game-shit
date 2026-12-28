@@ -1,4 +1,4 @@
-// 텍사스 홀덤 규칙 엔진과 AI (화면과 분리: 브라우저와 node 시험에서 같이 쓴다)
+// 텍사스 홀덤 규칙 엔진 (화면과 분리: 브라우저와 node 시험에서 같이 쓴다)
 (function () {
   'use strict';
   const CL = window.CL;
@@ -127,7 +127,7 @@
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(CL.util.rand() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     const n = seats.length;
     const P = seats.map(s => ({ chips: s.chips, start: s.chips, hole: [], bet: 0, total: 0, folded: s.chips <= 0, allin: false, out: s.chips <= 0, acted: false, canRaise: true, last: '' }));
-    const st = { P, n, button, sb, bb, deck, board: [], street: 0, cur: 0, minRaise: bb, toAct: -1, need: new Set(), lastAggr: -1, done: false, log: [], preRaises: 0 };
+    const st = { P, n, button, sb, bb, deck, board: [], street: 0, cur: 0, minRaise: bb, toAct: -1, need: new Set(), lastAggr: -1, done: false, log: [], hist: [], preRaises: 0 };
     const live = idx => !P[idx].out;
     const nextLive = i => { for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (live(j)) return j; } return -1; };
     st.nextLive = nextLive;
@@ -167,6 +167,9 @@
   // act: {type:'fold'|'check'|'call'|'raise', to}
   function act(st, i, a) {
     const p = st.P[i];
+    // 공개된 행동 기록(AI가 상대 범위를 추정할 때 쓴다. 규칙에는 영향 없음)
+    let behind = 0; st.need.forEach(j => { if (j !== i) behind++; });
+    st.hist.push({ i, s: st.street, t: a.type, cur: st.cur, bet: p.bet, pot: potSize(st), lvl: st.preRaises, behind, stack: p.chips + p.bet, to: 0 });
     st.need.delete(i);
     p.acted = true; p.canRaise = false;
     if (st.street === 0 && (a.type === 'call' || a.type === 'raise')) { if (a.type === 'raise') p.preAggr = true; else p.preCall = true; }
@@ -193,6 +196,7 @@
         p.last = p.allin ? '올인' : wasBet ? '벳' : '레이즈';
       }
     }
+    { const h = st.hist[st.hist.length - 1]; h.to = p.bet; if (h.t === 'raise' && p.bet <= h.cur) h.t = 'call'; if (h.t === 'call' && h.bet === h.cur) h.t = 'check'; }
     const act2 = active(st);
     if (act2.length === 1) { st.toAct = -1; finishFold(st, act2[0]); return; }
     st.toAct = nextToAct(st, i);
@@ -258,111 +262,6 @@
     st.done = true;
   }
 
-  // ---------- AI ----------
-  // 상대 성향 기록: vpip(돈을 넣은 비율), pfr(프리플랍 레이즈), aggr(공격 비율)
-  function newModel() { return { hands: 0, vpip: 0, pfr: 0, bets: 0, calls: 0, folds: 0 }; }
-  function rangeOf(model, st, j, tier) {
-    const p = st.P[j];
-    let w = 1;
-    if (tier >= 2) {
-      // 프리플랍에서 한 행동으로 패 범위를 좁힌다
-      const raised = p.preAggr, called = p.preCall;
-      w = raised ? 0.18 : called ? 0.45 : 0.75;
-      if (tier >= 3 && model && model.hands >= 6) {
-        const vp = (model.vpip + 2) / (model.hands + 4), pf = (model.pfr + 1) / (model.hands + 4);
-        w = raised ? Math.min(0.6, Math.max(0.06, pf * 1.1)) : called ? Math.min(0.9, Math.max(0.2, vp * 1.1)) : Math.min(1, vp * 1.5 + 0.2);
-      }
-      if (st.street >= 1 && p.streetAggr) {
-        if (tier >= 3 && j === st.lastAggr && st.cur > 0) {
-          // 베팅 크기가 클수록 강한 패만 남긴다
-          const before = potSize(st) - st.cur, frac = st.cur / Math.max(1, before);
-          w *= frac > 0.9 ? 0.45 : frac > 0.6 ? 0.6 : 0.75;
-        } else w *= 0.8;
-      }
-    }
-    return Math.max(0.05, Math.min(1, w));
-  }
-  const SAMPLES = [0, 120, 300, 500];
-  // ctx: {tier, pers:{aggr,bluff}, models: Map(seat→model), read(seat)→-1..1, judge 0..1}
-  function decide(st, i, ctx) {
-    const tier = ctx.tier, pers = ctx.pers || { aggr: 0.5, bluff: 0.3 };
-    const p = st.P[i], L = legal(st, i), pot = L.pot;
-    const opps = active(st).filter(j => j !== i);
-    const potOdds = L.toCall / (pot + L.toCall || 1);
-    const r = Math.random();
-    const bbs = st.bb;
-    // 크기는 고정 비율이 아니라 매번 조금씩 다르게(±18%, 공격적일수록 크게), 스몰 블라인드 단위로 반올림
-    const unit = st.sb || bbs;
-    const sizeTo = frac => { const f = frac * (0.82 + 0.36 * Math.random()) * (0.9 + 0.2 * (pers.aggr == null ? 0.5 : pers.aggr)); return Math.round((st.cur + Math.max(st.minRaise, (pot + L.toCall) * f)) / unit) * unit; };
-    const raiseTo = frac => ({ type: 'raise', to: Math.min(L.maxTo, Math.max(L.minTo, sizeTo(frac))) });
-    const passive = () => (L.check ? { type: 'check' } : { type: 'fold' });
-    const call = () => (L.check ? { type: 'check' } : { type: 'call' });
-    const pos = ((i - st.button + st.n) % st.n) / st.n; // 클수록 늦은 자리(버튼에 가까움)
-    const late = i === st.button || pos > 0.6;
-
-    // --- Beginner: 패 강도만 보고 콜 위주, 블러핑 없음
-    if (tier === 0) {
-      let s;
-      if (st.street === 0) s = 1 - pct(p.hole);
-      else { const c = catOf(evaluate(p.hole.concat(st.board))); s = [0.25, 0.6, 0.8, 0.88, 0.92, 0.94, 0.97, 0.99, 1][c]; }
-      if (L.check) return s > 0.85 && L.canRaise && r < 0.5 ? raiseTo(0.5) : { type: 'check' };
-      const price = L.toCall / Math.max(1, p.chips + p.bet);
-      if (s > 0.93 && L.canRaise && r < 0.4) return raiseTo(0.6);
-      return s > 0.3 + price * 0.8 ? call() : passive();
-    }
-
-    // --- 프리플랍 (Amateur 이상): 핸드 표 + 자리 + 상대 레이즈 수
-    if (st.street === 0) {
-      const h = pct(p.hole);
-      const nOpp = opps.length;
-      const loose = (late ? 0.12 : 0) + (pers.aggr - 0.5) * 0.1 + (tier >= 3 && nOpp <= 2 ? 0.05 : 0);
-      if (st.preRaises === 0) {
-        if (h < 0.16 + loose) return L.canRaise ? raiseTo(late ? 0.6 : 0.8) : call();
-        if (h < 0.32 + loose && (late || L.check)) return L.check ? (L.canRaise && r < 0.4 ? raiseTo(0.6) : { type: 'check' }) : call();
-        if (i === st.sbI && h < 0.55 && L.toCall <= st.bb / 2) return call();
-        // 마스터는 가끔 약한 패로 스틸
-        if (tier >= 2 && late && r < pers.bluff * 0.25 && L.canRaise) return raiseTo(0.6);
-        return passive();
-      }
-      const depth = L.toCall / Math.max(1, p.chips + p.bet);
-      const read = tier >= 2 && ctx.read ? avgRead(ctx, opps) : 0;
-      const prem = 0.035 + (tier >= 3 ? 0.015 : 0) - read * 0.02;
-      if (h < prem) return L.canRaise && st.preRaises < 3 ? raiseTo(0.9) : call();
-      const callW = (st.preRaises === 1 ? 0.14 : 0.07) + (late ? 0.04 : 0) - depth * 0.15 - read * 0.04 + (pers.aggr - 0.5) * 0.04;
-      if (h < callW) return call();
-      if (tier >= 3 && st.preRaises === 1 && h < 0.3 && r < pers.bluff * 0.12 && L.canRaise) return raiseTo(0.9); // 3벳 블러핑
-      if (potOdds < 0.2 && h < 0.4) return call();
-      return passive();
-    }
-
-    // --- 플랍 이후: 승률 계산
-    const ranges = opps.map(j => (tier === 1 ? 1 : rangeOf(ctx.models && ctx.models.get(j), st, j, tier)));
-    let eq = equity(p.hole, st.board, ranges, SAMPLES[tier]);
-    if (tier >= 2 && ctx.read) eq = Math.max(0, Math.min(1, eq - avgRead(ctx, opps) * (tier >= 3 ? 0.1 : 0.06) * (ctx.judge || 0.6)));
-    const made = catOf(evaluate(p.hole.concat(st.board)));
-    const draw = st.street < 3 && made < 4 && drawOuts(p.hole, st.board) >= 8;
-    const multi = Math.max(1, opps.length);
-    const valueLine = 0.5 + 0.08 * (multi - 1) - (pers.aggr - 0.5) * 0.08;
-
-    if (L.check) {
-      if (eq > valueLine && L.canRaise) return raiseTo(tier >= 3 ? (eq > 0.88 ? 1 : eq > 0.75 ? 0.75 : 0.5) : tier >= 2 ? (eq > 0.8 ? 0.75 : 0.5 + Math.random() * 0.25) : 0.6);
-      if (tier >= 2 && draw && L.canRaise && r < 0.35 + pers.aggr * 0.3) return raiseTo(0.55); // 세미블러핑
-      const bluffF = tier === 1 ? pers.bluff * 0.12 : tier === 2 ? pers.bluff * 0.25 : 0.12 + pers.bluff * 0.15;
-      // 마스터는 일대일에서만, 가장 약한 패로 블러핑해 가치 베팅과 섞는다
-      const bluffOK = tier >= 3 ? multi === 1 && eq < 0.2 : multi <= 2 && eq < 0.25;
-      if (L.canRaise && bluffOK && r < bluffF) return raiseTo(tier >= 3 ? 0.66 : 0.6);
-      return { type: 'check' };
-    }
-    // 베팅을 마주했을 때
-    const need = potOdds + (tier === 1 ? 0.05 : 0.02) - (draw && st.street < 3 ? 0.04 : 0);
-    if (eq > Math.max(valueLine + 0.15, 0.7) && L.canRaise && r < 0.55 + pers.aggr * 0.3) return raiseTo(0.7);
-    if (eq >= need) return call();
-    // 마스터: 공격적인 상대에게는 조금 더 넓게 버틴다
-    if (tier >= 3 && ctx.models) { const m = ctx.models.get(st.lastAggr); if (m && m.hands >= 8 && m.bets / Math.max(1, m.bets + m.calls) > 0.55 && eq >= need - 0.06) return call(); }
-    if (tier >= 3 && L.canRaise && draw && multi === 1 && r < 0.12) return raiseTo(0.8);
-    return { type: 'fold' };
-  }
-  function avgRead(ctx, opps) { let s = 0, n = 0; opps.forEach(j => { const v = ctx.read(j); if (v != null) { s += v; n++; } }); return n ? s / n : 0; }
   // 다음 카드로 완성될 수 있는 카드 수(대략): 플러시 드로우 9, 양방향 스트레이트 8, 거트샷 4
   function drawOuts(hole, board) {
     const cs = hole.concat(board), suits = [0, 0, 0, 0];
@@ -413,43 +312,6 @@
     return share.map(v => v / Math.max(1, n));
   }
 
-  // ---------- 대회 판단(캐시 게임 AI는 그대로, 대회에서만 겹쳐 쓴다) ----------
-  // ctx.tourney = {bubble: 0..1(상금권 직전일수록 1), stackRank: 0..1(1이면 칩 리더)}
-  // 10BB 이하: 올인 아니면 폴드(자리·패 순위). Pro·Master는 버블에서 ICM처럼 더 조이고, 칩이 많으면 더 압박한다
-  function decideTourney(st, i, ctx) {
-    const p = st.P[i], L = legal(st, i), tier = ctx.tier, T = ctx.tourney || {};
-    const stackBB = (p.chips + p.bet) / st.bb;
-    const icm = tier >= 2 ? (T.bubble || 0) : 0;
-    const big = (T.stackRank || 0.5) > 0.7;
-    if (st.street === 0 && stackBB <= 10) {
-      const h = pct(p.hole);
-      const nLeft = active(st).length;
-      const late = i === st.button || ((i - st.button + st.n) % st.n) / st.n > 0.6;
-      if (L.toCall === 0 && !L.canRaise) return { type: 'check' };
-      if (st.preRaises === 0) {
-        // 먼저 미는 범위: 짧을수록, 늦은 자리일수록, 사람이 적을수록 넓다
-        let w = 0.12 + (10 - stackBB) * 0.035 + (late ? 0.12 : 0) + (6 - nLeft) * 0.03 - icm * 0.12 + (big ? 0.05 : 0);
-        if (tier === 0) w = 0.18;
-        if (h < w) return L.canRaise ? { type: 'raise', to: L.maxTo } : { type: 'call' };
-        return L.check ? { type: 'check' } : { type: 'fold' };
-      }
-      // 누가 이미 밀었다: 콜 범위는 좁다
-      const price = L.toCall / Math.max(1, p.chips + p.bet);
-      const w = 0.08 + (price < 0.35 ? 0.06 : 0) + (stackBB < 4 ? 0.1 : 0) - icm * 0.05;
-      if (h < w) return L.canRaise && L.maxTo > st.cur ? { type: 'raise', to: L.maxTo } : { type: 'call' };
-      return L.check ? { type: 'check' } : { type: 'fold' };
-    }
-    const a = decide(st, i, ctx);
-    if (icm > 0.3 && !big && st.street >= 0) {
-      // 버블: 큰 콜은 한 번 더 따진다(상금 가치)
-      if (a.type === 'call' && L.toCall > (p.chips + p.bet) * 0.3) {
-        const s = st.street === 0 ? 1 - pct(p.hole) : strength(st, i, 120);
-        if (s < 0.62 + icm * 0.25) return { type: 'fold' };
-      }
-    }
-    if (big && icm > 0.3 && L.check && L.canRaise && Math.random() < 0.25 * icm) return { type: 'raise', to: Math.min(L.maxTo, Math.max(L.minTo, Math.round((st.cur + potSize(st) * 0.6) / st.bb) * st.bb)) };
-    return a;
-  }
-
-  CL.holdemEngine = { runoutEquity, decideTourney, evaluate, handName, catOf, pct, equity, newHand, legal, act, active, potSize, decide, strength, newModel, toCard, toInt, fullDeck, drawOuts };
+  // 판단(decide, decideTourney, newModel 등)은 holdem-ai.js가 여기에 붙인다
+  CL.holdemEngine = { runoutEquity, evaluate, handName, catOf, pct, equity, newHand, legal, act, active, potSize, strength, toCard, toInt, fullDeck, drawOuts };
 })();

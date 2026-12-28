@@ -3,7 +3,7 @@
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem() { return null; }, setItem() { } };
 require('../js/faces.js'); require('../js/core.js'); require('../js/cards.js');
-require('../js/games/holdem-engine.js'); require('../js/tour-data.js'); require('../js/tourney-engine.js');
+require('../js/games/holdem-engine.js'); require('../js/games/holdem-preflop.js'); require('../js/games/holdem-params.js'); require('../js/games/holdem-ai.js'); require('../js/tour-data.js'); require('../js/tourney-engine.js');
 const CL = window.CL, D = CL.tourData, E = CL.tourneyEngine, H = CL.holdemEngine;
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('실패:', m); } };
 const seeded = s => () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };

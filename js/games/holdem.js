@@ -58,11 +58,13 @@
       const v = s > 0.68 ? 1 : s < 0.32 ? -1 : 0;
       if (v) Ps.feel(a, v, intensity * (env.pressure ? env.pressure() : 1));
     }
-    function noteModel(i, a) {
-      const m = models.get(i);
-      if (st.street === 0 && (a.type === 'call' || a.type === 'raise') && !st.P[i]._vp) { m.vpip++; st.P[i]._vp = 1; }
-      if (st.street === 0 && a.type === 'raise' && !st.P[i]._pf) { m.pfr++; st.P[i]._pf = 1; }
-      if (a.type === 'raise') m.bets++; else if (a.type === 'call') m.calls++; else if (a.type === 'fold') m.folds++;
+    // 크게 진 AI는 잠시 흔들린다(틸트). 등급이 높을수록 덜 흔들리고 빨리 식는다. 공개된 결과만 쓴다
+    function updateTilt() {
+      st.P.forEach((p, i) => {
+        if (i === 0 || p.out) return;
+        const a = seats[i].actor, sc = st.scores ? st.scores[i] : -1;
+        a.tilt = H.tiltNext(a.tilt, { tier: a.tier, grit: a.stats && a.stats.grit, lostBB: (p.start - p.chips) / R.bb, badBeat: sc >= 0 && H.catOf(sc) >= 2 });
+      });
     }
 
     // ---------- 올인 런아웃: 손패를 모두 공개하고 플랍 → 턴 → 리버를 3초 간격으로, 단계마다 승률 ----------
@@ -126,19 +128,17 @@
         if (i === 0) a = await humanTurn();
         else {
           const ai = seats[i].actor;
-          const ctx = { tier: ai.tier, pers: ai.pers, models, read: readers(i), judge: Ps.eff(ai, 'judge') / 100 };
+          const ctx = { tier: ai.tier, pers: ai.pers, models, read: readers(i), judge: Ps.eff(ai, 'judge') / 100, style: H.styleOf(ai.char), tilt: ai.tilt || 0 };
           a = env.decide ? env.decide(st, i, ctx) : H.decide(st, i, ctx);
-          // 생각 시간도 단서: 낮은 등급은 어려운 결정에서 오래 고민하고, 마스터는 늘 비슷하게 고민한다
-          const L = H.legal(st, i);
-          const hard = a.type !== 'fold' && L.toCall > 0 && L.toCall > H.potSize(st) * 0.3;
-          const ms = ai.tier >= 3 ? 700 + U.rand() * 900 : 500 + U.rand() * 500 + (hard ? 900 - ai.tier * 200 : 0);
-          if (!quick()) Ps.think(ai, ms > 900);
+          // 생각 시간: 어려운 상황일수록 길지만, 패의 세기는 드러나지 않게 정한다(H.thinkTime)
+          const ms = H.thinkTime(st, i, a, ai.tier);
+          if (!quick()) Ps.think(ai, ms > 1100);
           await wait(ms);
           Ps.think(ai, false);
           if (gone()) return null;
         }
         const before = st.P[i].total, wasCur = st.cur;
-        noteModel(i, a);
+        H.observe(st, models, i, a);
         H.act(st, i, a);
         const p = st.P[i], put = p.total - before, actor = seats[i].actor;
         T.log(`${actor.nick} ${p.last}${put ? ` ${U.fmt(put)}` : ''}`);
@@ -173,6 +173,7 @@
       if (!st.result.fold && shown < 5) await runout();
       if (gone()) return null;
       await showdown();
+      updateTilt();
       seats.forEach((s, i) => { s.chips = st.P[i].chips; });
       return st;
     }
@@ -246,6 +247,14 @@
     return { playHand, render, get st() { return st; } };
   }
 
+  // 사람의 습관(공개된 행동 횟수)은 판이 바뀌어도 이어서 기억한다. Pro·Master만 이 기록에 맞춰 대응한다
+  function humanHabit() {
+    const p = CL.state && CL.state.player;
+    if (!p) return H.newModel();
+    p.holdemHabit = H.fade(Object.assign(H.newModel(), p.holdemHabit), 150);
+    return p.holdemHabit;
+  }
+
   async function start(room, opts) {
     const R = room.holdem, n = Math.max(2, Math.min(6, (opts && opts.players) || 6));
     const coins = CL.coins();
@@ -271,7 +280,7 @@
     };
     CL.pickOpponents(room, n - 1).forEach(c => seats.push({ actor: CL.makeAIActor(c), chips: aiBuy(c), c }));
     const opps = seats.slice(1).map(s => s.actor);
-    const models = new Map(seats.map((s, i) => [i, H.newModel()]));
+    const models = new Map(seats.map((s, i) => [i, i === 0 ? humanHabit() : H.newModel()]));
 
     let liveTrue = 0, gone = false, R2 = null, hands = 0, button = U.randInt(0, n - 1);
     const T = CL.table.build({ game: 'holdem',
@@ -350,5 +359,5 @@
     }
   }
 
-  CL.games.holdem = { start, makeRunner };
+  CL.games.holdem = { start, makeRunner, humanHabit };
 })();

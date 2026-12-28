@@ -2,7 +2,7 @@
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem() { return null; }, setItem() { } };
 require('../js/faces.js'); require('../js/core.js'); require('../js/cards.js');
-require('../js/games/holdem-engine.js');
+require('../js/games/holdem-engine.js'); require('../js/games/holdem-preflop.js'); require('../js/games/holdem-params.js'); require('../js/games/holdem-ai.js');
 const H = window.CL.holdemEngine;
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('실패:', m); } };
 const P = s => s.split(' ').map(x => { const r = { A: 14, K: 13, Q: 12, J: 11, T: 10 }[x[0]] || +x[0]; return r * 4 + 'sdhc'.indexOf(x[1]); });

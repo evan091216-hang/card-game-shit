@@ -4,4 +4,5 @@ node_modules/
 tests/shots/
 tests/.three/
 __pycache__/
+tools/train/out/cfr-*.json
 assets_src/hdri/
