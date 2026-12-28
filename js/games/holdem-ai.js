@@ -425,12 +425,12 @@
 
   // ---------- 생각 시간(ms) ----------
   // 주로 '누구나 보는 상황'(팟 크기, 콜 금액, 거리)으로 정하고 속마음(hard)은 조금만, 우연은 크게 섞는다.
-  // 속마음은 콜·폴드에만 넣는다(체크·베팅·레이즈는 공개 상황만): 오래 걸린 베팅이 블러핑이라는 단서가 되지 않게
+  // 속마음은 폴드에 넣고 콜에는 조금만 넣는다(체크·베팅·레이즈는 공개 상황만): 오래 걸린 베팅이 블러핑이라는 단서가 되지 않게
   function thinkTime(st, i, a, tier) {
     const K = CL.holdemParams.time, L = H.legal(st, i), p = st.P[i];
     const potBB = L.pot / st.bb, price = L.toCall / Math.max(1, L.pot), stake = Math.min(1, L.toCall / Math.max(1, p.chips));
     const pub = clamp(0.1 * st.street + 0.35 * Math.min(1, price) + 0.4 * stake + 0.25 * Math.min(1, potBB / 60), 0, 1);
-    const mind = a.type === 'raise' || a.type === 'check' || a.hard == null ? 0.5 : a.hard;
+    const mind = a.type === 'raise' || a.type === 'check' || a.hard == null ? 0.5 : a.type === 'call' ? 0.3 + 0.4 * a.hard : a.hard;
     const ln = Math.exp(gauss() * K.spread);
     let ms = (K.base + K.pub * pub * (0.45 + K.mind[tier] * mind)) * ln;
     if (rnd() < K.tank) ms += 500 + rnd() * 1300; // 이유 없이 뜸 들이기

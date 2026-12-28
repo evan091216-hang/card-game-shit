@@ -20,6 +20,7 @@
 ```
 node tests/sim.js          # 원카드·블랙잭·슬롯·경제 엔진 검사
 node tests/holdem.js 1500  # 홀덤 족보·사이드팟·칩 보존 + 등급별 AI 대전(bb/100)
+node tests/holdem-ai.js    # 홀덤 AI: 남의 패 안 보기, 생각 시간 단서, 틸트, 성향(다시 학습: tools/train/README.md)
 python3 tests/e2e.py       # Playwright 모바일(390×844) 전체 흐름, JS 오류 0이어야 함
 ```
 온라인(회원가입·관리자) 기능을 건드렸으면 `tests/online.js`도 Firebase 에뮬레이터로 돌린다(방법은 docs/FIREBASE.md).

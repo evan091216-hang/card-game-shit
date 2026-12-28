@@ -16,9 +16,9 @@ function tiers(champ) {
     t({ aware: 0.55, adapt: 0, noise: 0.06, samples: 100, tell: 0, temp: 0.045, styleK: 0.8, open: mul(c.open, 0.8), limp: [0.12, 0.12, 0.06], steal: 0.02, passive: 0.25,
       cm: add(c.cm, -0.02), bl3: mul(c.bl3, 0.3), drawLove: 0.08, station: 0.06, bluff: c.bluff - 0.12, timid: 0.02, icm: c.icm * 0.4, press: 0 }),
     // Pro: 학습 결과를 쓰되 눈대중이 조금 틀리고, 습관 대응이 절반
-    t({ aware: 0.9, adapt: +(c.adapt * 0.5).toFixed(3), noise: 0.045, samples: 200, tell: 0.06, temp: Math.max(c.temp, 0.03), styleK: 0.6 }),
+    t({ aware: 0.88, adapt: +(c.adapt * 0.4).toFixed(3), noise: 0.05, samples: 200, tell: 0.06, temp: Math.max(c.temp, 0.035), styleK: 0.6 }),
     // Master: 학습 결과 그대로
-    t({ samples: 360, tell: 0.1, styleK: 0.35, noise: 0 }),
+    t({ samples: 400, tell: 0.1, styleK: 0.35, noise: 0 }),
   ];
 }
 // 성격(core.js의 trait)별 홀덤 성향. aggr·bluff는 core.js 값과 같고, loose(느슨함)·stick(끈기)을 더했다
@@ -30,7 +30,7 @@ const TRAITS = {
 };
 // 등급 순서: Beginner, Amateur, Pro, Master
 const TILT = { from: 20, span: 60, beat: 1.35, gain: [0.9, 0.65, 0.35, 0.18], max: [0.9, 0.7, 0.4, 0.2], cool: [0.86, 0.8, 0.7, 0.55] };
-const TIME = { base: 520, pub: 1700, mind: [1, 0.8, 0.6, 0.4], spread: 0.32, tank: 0.07, min: 400, max: 3800 };
+const TIME = { base: 400, pub: 2200, mind: [1.1, 0.95, 0.8, 0.6], spread: 0.32, tank: 0.07, min: 400, max: 3800 };
 
 function make(champ, meta) { return { meta: meta || {}, traits: TRAITS, tilt: TILT, time: TIME, tiers: tiers(champ) }; }
 module.exports = { make, tiers };

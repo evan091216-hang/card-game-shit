@@ -78,7 +78,7 @@ function test() {
   const tab = JSON.parse(fs.readFileSync(FILE)), champ = JSON.parse(fs.readFileSync(path.join(__dirname, 'out/state.json'))).champ, base = Object.assign({}, require('./defaults.js').BASE, champ);
   const od = H.decide; let hit = 0, all = 0; H.decide = (st, i, ctx) => { if (ctx.style === 'cfr') { ctx.style = null; if (st.street === 0) { all++; const a = look(tab, st, i); if (a) { hit++; return a; } } } return od(st, i, ctx); };
   const A = { k: 'new', tier: 3, params: base, style: 'cfr' }, B = { k: 'new', tier: 3, params: base }, xs = [], opp = arg('opp', 'self') === 'old' ? { k: 'old', tier: 3 } : B;
-  for (let k = 0; k < +arg('hands', 20000) / 100; k++) { const sd = S.mix(0xCF4, k, 9); let v = S.duel(E, A, opp, { n, bbs: BBS, hands: 50, seed: sd }); if (opp !== B) v -= S.duel(E, B, opp, { n, bbs: BBS, hands: 50, seed: sd }); xs.push(v * 100); }
+  for (let k = 0; k < +arg('hands', 20000) / 100; k++) { const sd = S.mix(0xCF4 + (+arg("salt", 0)), k, 9); let v = S.duel(E, A, opp, { n, bbs: BBS, hands: 50, seed: sd }); if (opp !== B) v -= S.duel(E, B, opp, { n, bbs: BBS, hands: 50, seed: sd }); xs.push(v * 100); }
   const m = xs.reduce((a, b) => a + b, 0) / xs.length, se = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length / (xs.length - 1));
   console.log(`${n}인 ${BBS}BB: CFR 프리플랍 ${opp === B ? '대 학습 챔피언' : '(기준 Master 상대 성적 차이)'} ${m >= 0 ? '+' : ''}${m.toFixed(1)} ± ${(1.96 * se).toFixed(1)} bb/100 (표 사용 ${Math.round(hit / all * 100)}%)`);
 }

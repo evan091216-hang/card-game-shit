@@ -127,6 +127,15 @@ CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome python3 tests/e2e.py
 - 테스트: `node tests/tourney.js [대회수]`(상금 합·칩 보존·정수 칩·테이블 균형·순위·바운티·위성·이어 하기 복원·길이). e2e.py에 투어 흐름 추가(2D, 844×390, 1366×768).
 - 남은 것: GPT 아트(도시 사진 → `assets/tour/city_<id>.jpg` 후 `tour-data.js` ART.city에 id 추가), 오마하·숏덱(트리톤 PLO/숏덱은 '준비 중'), 공식 HDRI 미사용(라이트맵은 실내 조명만).
 
+## 5.9 홀덤 AI 강화 (2026-12-28, 브랜치 `claude/project-thread-69u1oa`, main 미반영)
+- 파일: `holdem-engine.js`(규칙만, 공개 행동 기록 `st.hist` 추가) / `holdem-ai.js`(판단·습관·틸트·생각 시간) / `holdem-params.js`(숫자, 자동 생성) / `holdem-preflop.js`(승률표). 학습 도구와 명령은 `tools/train/README.md`.
+- 방식: 상대의 공개 행동으로 패 범위를 좁히고, 폴드·콜·베팅 크기별 기대값을 견준다. 숫자는 자가 대전 177세대로 학습. CFR 프리플랍은 시험했으나 더 강하지 않아 뺐다(6인 100BB -20.5±5.3).
+- 새 카드 12만 판씩(95% 오차, bb/100): 새 Master 대 기준 Master +57.4±4.3, 새 Pro 대 기준 Pro +38.0±3.9, Master>Pro +14.3±3.0, Pro>Amateur +70.6±5.2, Amateur>Beginner +110.5±6.5. 전체는 `tools/train/out/eval.json`.
+- Amateur·Beginner도 예전 같은 등급보다 강하다(+31.7, +99.0).
+- 성향: `build-params.js`의 TRAITS(성격별 loose·aggr·bluff·stick). core.js의 PERS는 그대로.
+- 습관 기억: 사람의 공개 행동 횟수를 `state.player.holdemHabit`에 저장(필드 추가만). Pro·Master만 쓴다.
+- 검사: `node tests/holdem-ai.js`(남의 패·덱 접근 금지, 생각 시간 단서, 틸트, 성향).
+
 ## 6. 남은 자잘한 것
 - (해결) 이름표 겹침 → 옆으로 밀고 엇갈리게. 블랙잭 딜러 손 → 테이블 가장자리에 손바닥을 얹음(IK + 아래팔 비틀기).
 - f_zola 땋은 머리: 눈 근처 문제는 재현 안 됨. 두피가 성기게 비치는 건 머리 그림 자체(불투명 컷·밑머리 시도는 더 나빠서 원래대로).
